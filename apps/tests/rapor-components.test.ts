@@ -34,6 +34,28 @@ describe("Komponen & Tampilan E-Rapor At-Tauhid", () => {
     assert.match(letterheadSource, /logos\.rightLogo/)
   })
 
+  it("memverifikasi KOP Rapor mematuhi standar baku ukuran font dan tata letak KOP ICT", () => {
+    const letterheadSource = fs.readFileSync(
+      path.join(APPS_ROOT, "components/rapor/RaporLetterhead.tsx"),
+      "utf8"
+    )
+
+    // Memastikan ukuran font baku KOP ICT diterapkan (teks Ponpes 14 pt, unit 12 pt, NPSN 10 pt, alamat 9 pt)
+    assert.match(letterheadSource, /fontSize:\s*["']14pt["']/) // Baris 1 & 2
+    assert.match(letterheadSource, /fontSize:\s*["']12pt["']/) // Baris 3
+    assert.match(letterheadSource, /fontSize:\s*["']10pt["']/) // Baris 4
+    assert.match(letterheadSource, /fontSize:\s*["'](8\.5pt|9pt)["']/)  // Baris 5
+
+    // Memastikan aturan teknis: rata tengah, line-height 1.0, warna hitam, padding 3–5mm, dan 1 baris (nowrap)
+    assert.match(letterheadSource, /lineHeight:\s*(1\.0|1\.15|1)/)
+    assert.match(letterheadSource, /textAlign:\s*["']center["']/)
+    assert.match(letterheadSource, /color:\s*["']#000000["']/)
+    assert.match(letterheadSource, /borderBottom:\s*["']1\.5pt solid #000000["']/)
+    assert.match(letterheadSource, /paddingBottom:\s*["']4mm["']/)
+    assert.match(letterheadSource, /whiteSpace:\s*["']nowrap["']/)
+    assert.match(letterheadSource, /whitespace-nowrap/)
+  })
+
   it("memastikan lembar cetak rapor mendukung dua format (Umum Kurmer dan Diniyah) serta periode STS dan SAS", () => {
     const printViewSource = fs.readFileSync(
       path.join(APPS_ROOT, "components/rapor/ReportCardPrintView.tsx"),
@@ -53,9 +75,17 @@ describe("Komponen & Tampilan E-Rapor At-Tauhid", () => {
     assert.doesNotMatch(printViewSource, /Laporan Hasil Sumatif Diniyah & Tahfidz/)
     assert.doesNotMatch(printViewSource, /Kurikulum Kepesantrenan At-Tauhid/)
 
-    // Dukungan periode STS dan SAS
+    // Dukungan periode STS dan SAS serta margin atas kompak (Top 0.5") dan bersih tanpa border abu-abu
     assert.match(printViewSource, /period === "STS"/)
     assert.match(printViewSource, /period === "SAS"/)
+    assert.match(printViewSource, /padding:\s*["']0\.5in 0\.75in 0\.75in 0\.75in["']/)
+    assert.match(printViewSource, /border:\s*["']none["']/)
+    assert.match(printViewSource, /boxShadow:\s*["']none["']/)
+    assert.doesNotMatch(printViewSource, /border-neutral-200/)
+
+    // Garis tabel 0.5pt dan jarak baris rapi 1.0 pada identitas
+    assert.match(printViewSource, /0\.5pt solid #000000/)
+    assert.match(printViewSource, /lineHeight:\s*["']1\.0["']/)
   })
 
   it("memastikan nilai akhir pada lembar cetak rapor dibulatkan menjadi angka bulat", () => {
@@ -83,7 +113,7 @@ describe("Komponen & Tampilan E-Rapor At-Tauhid", () => {
     assert.equal(formatScore(78.75), 79, "78.75 harus dibulatkan ke 79")
   })
 
-  it("memastikan modul unduh PDF & ZIP rapor tersedia dengan fungsi ekspor lengkap", () => {
+  it("memastikan modul unduh PDF & ZIP rapor tersedia dengan fungsi ekspor lengkap dan proteksi skrip clone", () => {
     const pdfLibPath = path.join(APPS_ROOT, "lib/rapor-pdf.ts")
     assert.equal(fs.existsSync(pdfLibPath), true, "lib/rapor-pdf.ts harus ada")
 
@@ -92,6 +122,8 @@ describe("Komponen & Tampilan E-Rapor At-Tauhid", () => {
     assert.match(pdfLibSource, /exportSeparatedReportsZip/)
     assert.match(pdfLibSource, /exportCombinedReportsPdf/)
     assert.match(pdfLibSource, /sanitizeFilename/)
+    assert.match(pdfLibSource, /ignoreElements/)
+    assert.match(pdfLibSource, /script, noscript/)
   })
 
   it("memastikan halaman E-Rapor menyertakan tombol aksi unduh PDF single, ZIP kelas, dan cetak batch", () => {
@@ -206,5 +238,54 @@ describe("Komponen & Tampilan E-Rapor At-Tauhid", () => {
     assert.match(pageSource, /handlePrevNarrative/)
     assert.match(pageSource, /handleNextNarrative/)
     assert.match(pageSource, /handleApplyNarrativeToSamePredicate/)
+  })
+
+  it("memverifikasi ekspor PDF menghasilkan dokumen vektor murni dengan teks selektabel bukan image", () => {
+    const pdfLibSource = fs.readFileSync(
+      path.join(APPS_ROOT, "lib/rapor-pdf.ts"),
+      "utf8"
+    )
+
+    // Memastikan modul memiliki fungsi renderVectorReportCard dan extractReportDataFromElement
+    assert.match(pdfLibSource, /renderVectorReportCard/)
+    assert.match(pdfLibSource, /extractReportDataFromElement/)
+    assert.match(pdfLibSource, /doc\.setFont\("times"/)
+    assert.match(pdfLibSource, /doc\.setLineWidth\(\(0\.5 \* 25\.4\) \/ 72\)/) // Border 0.5pt
+    assert.match(pdfLibSource, /doc\.splitTextToSize/)
+  })
+
+  it("memverifikasi KOP, identitas murid, filter mapel diniyah/umum, dan proteksi text wrapping pada PDF & cetak", () => {
+    const letterheadSource = fs.readFileSync(
+      path.join(APPS_ROOT, "components/rapor/RaporLetterhead.tsx"),
+      "utf8"
+    )
+    const printViewSource = fs.readFileSync(
+      path.join(APPS_ROOT, "components/rapor/ReportCardPrintView.tsx"),
+      "utf8"
+    )
+    const pdfLibSource = fs.readFileSync(
+      path.join(APPS_ROOT, "lib/rapor-pdf.ts"),
+      "utf8"
+    )
+
+    // 1. KOP Alamat tanpa awalan 'Alamat:' dan menggunakan 'Provinsi Kep. Bangka Belitung'
+    assert.doesNotMatch(letterheadSource, /Alamat:\s*\{header\.address\}/)
+    assert.doesNotMatch(pdfLibSource, /Alamat:\s*\$\{instHeader\.address\}/)
+
+    // 2. Baris Alamat di bawah Nama Sekolah pada identitas murid ditiadakan
+    assert.doesNotMatch(printViewSource, /<td[^>]*>Alamat<\/td>/)
+
+    // 3. Kolom identitas kanan memiliki jarak yang aman (132mm) dari Nama Sekolah agar tidak menabrak
+    assert.match(pdfLibSource, /rightStartX\s*=\s*132/)
+
+    // 4. Mata pelajaran pada PDF dibungkus (splitTextToSize) agar tidak menabrak Nilai Akhir
+    assert.match(pdfLibSource, /subjectLines\s*=\s*doc\.splitTextToSize/)
+
+    // 5. Resolusi data URL logo otomatis tersedia
+    assert.match(pdfLibSource, /ensureLogosInData/)
+    assert.match(pdfLibSource, /fetchLogoAsDataUrl/)
+
+    // 6. Tanda tangan Kepala Sekolah diposisikan di bawah nama & NIY wali kelas (headY = curY + 33)
+    assert.match(pdfLibSource, /headY\s*=\s*curY\s*\+\s*33/)
   })
 })

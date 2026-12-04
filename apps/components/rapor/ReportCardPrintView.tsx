@@ -15,6 +15,7 @@ import {
 export interface ReportCardGradeItem {
   subjectCode: string
   subjectName: string
+  category?: "umum" | "diniyah"
   dailyScore: number
   midtermScore: number
   finalExamScore: number
@@ -71,7 +72,7 @@ export interface ReportCardPrintViewProps {
  * untuk mencegah galat unsupported color function lab/oklch pada canvas/peramban.
  */
 export const DEFAULT_KOKURIKULER_NOTE =
-  "Ananda sudah baik dalam keimanan dan ketakwaan terhadap Tuhan Yang Maha Esa, tercermin dari sikap religiusnya seperti melaksanakan sholat berjamaah di masjid, melakukan muroja'ah dan menghafal Al-Qur'an, serta menjaga adab terhadap teman dan guru."
+  "Alhamdulillah, ananda menunjukkan semangat beribadah, shalat berjamaah, muraja’ah, menghafal Al-Qur’an, serta menjaga adab kepada guru dan teman. Semoga Allah senantiasa membimbing ananda untuk istiqamah, mencintai Al-Qur’an, dan memberkahi setiap langkahnya."
 
 function formatNiyLabel(val?: string): string {
   if (!val) return "NIY. ........................................"
@@ -99,7 +100,9 @@ export function ReportCardPrintView({
 
   // Filter mata pelajaran berdasarkan jenis rapor
   const displayedGrades = grades.filter((g) => {
-    return type === "diniyah" ? isDiniyahSubject(g.subjectCode) : isUmumSubject(g.subjectCode)
+    return type === "diniyah"
+      ? isDiniyahSubject(g.subjectCode, g.subjectName, g.category)
+      : isUmumSubject(g.subjectCode, g.subjectName, g.category)
   })
 
   const fase = student.kelas.toLowerCase().includes("mta")
@@ -153,132 +156,129 @@ export function ReportCardPrintView({
         }}
       >
         <div
-          className="report-sheet-page shadow-sm border border-neutral-200 print:shadow-none print:border-none"
+          className="report-sheet-page print:shadow-none print:border-none"
           style={{
             backgroundColor: "#ffffff",
             color: "#000000",
             boxSizing: "border-box",
             width: "100%",
-            padding: "1in 0.75in", // Moderate margin: Top 1", Bottom 1", Left 0.75", Right 0.75"
+            padding: "0.5in 0.75in 0.75in 0.75in", // Compact top margin: Top 0.5", Bottom 0.75", Left 0.75", Right 0.75"
+            border: "none",
+            boxShadow: "none",
           }}
         >
           {showKop && <RaporLetterhead institution={student.jenjang} />}
 
           {/* Judul Dokumen */}
-          <div style={{ textAlign: "center", marginBottom: "16px" }}>
+          <div style={{ textAlign: "center", marginBottom: "12px" }}>
             <h2
               style={{
-                fontSize: "15px",
+                fontSize: "14px",
                 fontWeight: "bold",
-                margin: "0 0 2px 0",
+                margin: "0 0 3px 0",
                 textTransform: "uppercase",
                 letterSpacing: "0.5px",
+                lineHeight: "1.0",
               }}
             >
               PENCAPAIAN KOMPETENSI MURID
             </h2>
             <h3
               style={{
-                fontSize: "13px",
+                fontSize: "12.5px",
                 fontWeight: "bold",
                 margin: 0,
                 textTransform: "uppercase",
+                lineHeight: "1.0",
               }}
             >
               SUMATIF TENGAH SEMESTER
             </h3>
           </div>
 
-          {/* Identitas Santri 2 Kolom Rapi */}
-          <div
+          {/* Identitas Santri 2 Kolom Rapi & Sejajar */}
+          <table
             style={{
-              display: "grid",
-              gridTemplateColumns: "1.2fr 0.8fr",
-              gap: "24px",
+              width: "100%",
+              borderCollapse: "collapse",
               fontSize: "11px",
-              lineHeight: "1.45",
+              lineHeight: "1.0",
               marginBottom: "14px",
               color: "#000000",
             }}
           >
-            <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "11px" }}>
-              <tbody>
-                <tr>
-                  <td style={{ width: "85px", padding: "1.5px 0", verticalAlign: "top" }}>Nama Murid</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top", fontWeight: "bold" }}>{cleanStudentName(student.nama)}</td>
-                </tr>
-                <tr>
-                  <td style={{ width: "85px", padding: "1.5px 0", verticalAlign: "top" }}>NISN</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{student.nisn || "-"}</td>
-                </tr>
-                <tr>
-                  <td style={{ width: "85px", padding: "1.5px 0", verticalAlign: "top" }}>Nama Sekolah</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{instHeader.institutionName}</td>
-                </tr>
-              </tbody>
-            </table>
-
-            <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "11px" }}>
-              <tbody>
-                <tr>
-                  <td style={{ width: "80px", padding: "1.5px 0", verticalAlign: "top" }}>Kelas</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top", fontWeight: "bold" }}>{student.kelas}</td>
-                </tr>
-                <tr>
-                  <td style={{ width: "80px", padding: "1.5px 0", verticalAlign: "top" }}>Fase</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{fase}</td>
-                </tr>
-                <tr>
-                  <td style={{ width: "80px", padding: "1.5px 0", verticalAlign: "top" }}>Semester</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{semester}</td>
-                </tr>
-                <tr>
-                  <td style={{ width: "80px", padding: "1.5px 0", verticalAlign: "top" }}>Tahun Ajaran</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{academicYear}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+            <tbody>
+              <tr>
+                <td style={{ width: "85px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Nama Murid</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", fontWeight: "bold", lineHeight: "1.0" }}>{cleanStudentName(student.nama)}</td>
+                <td style={{ width: "36px", padding: "2.5px 0" }}></td>
+                <td style={{ width: "75px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Kelas</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", fontWeight: "bold", lineHeight: "1.0" }}>{student.kelas}</td>
+              </tr>
+              <tr>
+                <td style={{ width: "85px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>NISN</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{student.nisn || "-"}</td>
+                <td style={{ width: "36px", padding: "2.5px 0" }}></td>
+                <td style={{ width: "75px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Fase</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{fase}</td>
+              </tr>
+              <tr>
+                <td style={{ width: "85px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Nama Sekolah</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{instHeader.institutionName}</td>
+                <td style={{ width: "36px", padding: "2.5px 0" }}></td>
+                <td style={{ width: "75px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Semester</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{semester}</td>
+              </tr>
+              <tr>
+                <td style={{ width: "85px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}></td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}></td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}></td>
+                <td style={{ width: "36px", padding: "2.5px 0" }}></td>
+                <td style={{ width: "75px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Tahun Ajaran</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{academicYear}</td>
+              </tr>
+            </tbody>
+          </table>
 
           {/* Tabel Nilai (10 Mapel Umum) */}
           <table
             style={{
               width: "100%",
               borderCollapse: "collapse",
-              border: "1px solid #000000",
+              border: "0.5pt solid #000000",
               fontSize: "10.5px",
               marginBottom: "20px",
             }}
           >
             <thead>
               <tr style={{ backgroundColor: "#E0E0E0", textAlign: "center", fontWeight: "bold" }}>
-                <th style={{ border: "1px solid #000000", padding: "5px 4px", width: "32px", textAlign: "center" }}>No</th>
-                <th style={{ border: "1px solid #000000", padding: "5px 6px", textAlign: "center", width: "190px" }}>Mata Pelajaran</th>
-                <th style={{ border: "1px solid #000000", padding: "5px 4px", width: "70px", textAlign: "center" }}>Nilai Akhir</th>
-                <th style={{ border: "1px solid #000000", padding: "5px 6px", textAlign: "center" }}>Capaian Kompetensi</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 4px", width: "32px", textAlign: "center" }}>No</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 6px", textAlign: "center", width: "190px" }}>Mata Pelajaran</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 4px", width: "70px", textAlign: "center" }}>Nilai Akhir</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 6px", textAlign: "center" }}>Capaian Kompetensi</th>
               </tr>
             </thead>
             <tbody>
               {displayedGrades.length === 0 ? (
                 <tr>
-                  <td colSpan={4} style={{ border: "1px solid #000000", padding: "12px", textAlign: "center", fontStyle: "italic", color: "#6b7280" }}>
+                  <td colSpan={4} style={{ border: "0.5pt solid #000000", padding: "12px", textAlign: "center", fontStyle: "italic", color: "#6b7280" }}>
                     Belum ada nilai mata pelajaran tercatat.
                   </td>
                 </tr>
               ) : (
                 displayedGrades.map((g, idx) => (
                   <tr key={g.subjectCode}>
-                    <td style={{ border: "1px solid #000000", padding: "4px", textAlign: "center" }}>{idx + 1}</td>
-                    <td style={{ border: "1px solid #000000", padding: "4px 6px", fontWeight: "bold" }}>{g.subjectName}</td>
-                    <td style={{ border: "1px solid #000000", padding: "4px", textAlign: "center", fontWeight: "bold" }}>{formatReportScore(g.finalScore)}</td>
-                    <td style={{ border: "1px solid #000000", padding: "4px 6px", lineHeight: "1.35", color: "#000000" }}>
+                    <td style={{ border: "0.5pt solid #000000", padding: "4px", textAlign: "center" }}>{idx + 1}</td>
+                    <td style={{ border: "0.5pt solid #000000", padding: "4px 6px", fontWeight: "bold" }}>{g.subjectName}</td>
+                    <td style={{ border: "0.5pt solid #000000", padding: "4px", textAlign: "center", fontWeight: "bold" }}>{formatReportScore(g.finalScore)}</td>
+                    <td style={{ border: "0.5pt solid #000000", padding: "4px 6px", lineHeight: "1.35", color: "#000000" }}>
                       {getDisplayNarrative(g)}
                     </td>
                   </tr>
@@ -331,133 +331,130 @@ export function ReportCardPrintView({
       >
         {/* HALAMAN 1: KOP SURAT, IDENTITAS SISWA, DAN TABEL NILAI */}
         <div
-          className="report-sheet-page shadow-sm border border-neutral-200 mb-8 print:shadow-none print:border-none print:mb-0"
+          className="report-sheet-page mb-8 print:shadow-none print:border-none print:mb-0"
           style={{
             backgroundColor: "#ffffff",
             color: "#000000",
             boxSizing: "border-box",
             width: "100%",
-            padding: "1in 0.75in", // Moderate margin: Top 1", Bottom 1", Left 0.75", Right 0.75"
+            padding: "0.5in 0.75in 0.75in 0.75in", // Compact top margin: Top 0.5", Bottom 0.75", Left 0.75", Right 0.75"
+            border: "none",
+            boxShadow: "none",
             pageBreakAfter: "always",
           }}
         >
           {showKop && <RaporLetterhead institution={student.jenjang} />}
 
           {/* Judul Dokumen */}
-          <div style={{ textAlign: "center", marginBottom: "14px" }}>
+          <div style={{ textAlign: "center", marginBottom: "12px" }}>
             <h2
               style={{
-                fontSize: "15px",
+                fontSize: "14px",
                 fontWeight: "bold",
-                margin: "0 0 2px 0",
+                margin: "0 0 3px 0",
                 textTransform: "uppercase",
                 letterSpacing: "0.5px",
+                lineHeight: "1.0",
               }}
             >
               PENCAPAIAN KOMPETENSI MURID
             </h2>
             <h3
               style={{
-                fontSize: "13px",
+                fontSize: "12.5px",
                 fontWeight: "bold",
                 margin: 0,
                 textTransform: "uppercase",
+                lineHeight: "1.0",
               }}
             >
               SUMATIF AKHIR SEMESTER
             </h3>
           </div>
 
-          {/* Identitas Santri 2 Kolom Rapi */}
-          <div
+          {/* Identitas Santri 2 Kolom Rapi & Sejajar */}
+          <table
             style={{
-              display: "grid",
-              gridTemplateColumns: "1.2fr 0.8fr",
-              gap: "24px",
+              width: "100%",
+              borderCollapse: "collapse",
               fontSize: "11px",
-              lineHeight: "1.45",
+              lineHeight: "1.0",
               marginBottom: "12px",
               color: "#000000",
             }}
           >
-            <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "11px" }}>
-              <tbody>
-                <tr>
-                  <td style={{ width: "85px", padding: "1.5px 0", verticalAlign: "top" }}>Nama Murid</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top", fontWeight: "bold" }}>{cleanStudentName(student.nama)}</td>
-                </tr>
-                <tr>
-                  <td style={{ width: "85px", padding: "1.5px 0", verticalAlign: "top" }}>NISN</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{student.nisn || "-"}</td>
-                </tr>
-                <tr>
-                  <td style={{ width: "85px", padding: "1.5px 0", verticalAlign: "top" }}>Nama Sekolah</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{instHeader.institutionName}</td>
-                </tr>
-              </tbody>
-            </table>
-
-            <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "11px" }}>
-              <tbody>
-                <tr>
-                  <td style={{ width: "80px", padding: "1.5px 0", verticalAlign: "top" }}>Kelas</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top", fontWeight: "bold" }}>{student.kelas}</td>
-                </tr>
-                <tr>
-                  <td style={{ width: "80px", padding: "1.5px 0", verticalAlign: "top" }}>Fase</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{fase}</td>
-                </tr>
-                <tr>
-                  <td style={{ width: "80px", padding: "1.5px 0", verticalAlign: "top" }}>Semester</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{semester}</td>
-                </tr>
-                <tr>
-                  <td style={{ width: "80px", padding: "1.5px 0", verticalAlign: "top" }}>Tahun Ajaran</td>
-                  <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                  <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{academicYear}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+            <tbody>
+              <tr>
+                <td style={{ width: "85px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Nama Murid</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", fontWeight: "bold", lineHeight: "1.0" }}>{cleanStudentName(student.nama)}</td>
+                <td style={{ width: "36px", padding: "2.5px 0" }}></td>
+                <td style={{ width: "75px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Kelas</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", fontWeight: "bold", lineHeight: "1.0" }}>{student.kelas}</td>
+              </tr>
+              <tr>
+                <td style={{ width: "85px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>NISN</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{student.nisn || "-"}</td>
+                <td style={{ width: "36px", padding: "2.5px 0" }}></td>
+                <td style={{ width: "75px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Fase</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{fase}</td>
+              </tr>
+              <tr>
+                <td style={{ width: "85px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Nama Sekolah</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{instHeader.institutionName}</td>
+                <td style={{ width: "36px", padding: "2.5px 0" }}></td>
+                <td style={{ width: "75px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Semester</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{semester}</td>
+              </tr>
+              <tr>
+                <td style={{ width: "85px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}></td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}></td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}></td>
+                <td style={{ width: "36px", padding: "2.5px 0" }}></td>
+                <td style={{ width: "75px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Tahun Ajaran</td>
+                <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+                <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{academicYear}</td>
+              </tr>
+            </tbody>
+          </table>
 
           {/* Tabel Nilai (10 Mapel) */}
           <table
             style={{
               width: "100%",
               borderCollapse: "collapse",
-              border: "1px solid #000000",
+              border: "0.5pt solid #000000",
               fontSize: "10px",
               marginBottom: "14px",
             }}
           >
             <thead>
               <tr style={{ backgroundColor: "#E0E0E0", textAlign: "center", fontWeight: "bold" }}>
-                <th style={{ border: "1px solid #000000", padding: "5px 4px", width: "30px", textAlign: "center" }}>No</th>
-                <th style={{ border: "1px solid #000000", padding: "5px 6px", textAlign: "center", width: "185px" }}>Mata Pelajaran</th>
-                <th style={{ border: "1px solid #000000", padding: "5px 4px", width: "65px", textAlign: "center" }}>Nilai Akhir</th>
-                <th style={{ border: "1px solid #000000", padding: "5px 6px", textAlign: "center" }}>Capaian Kompetensi</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 4px", width: "30px", textAlign: "center" }}>No</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 6px", textAlign: "center", width: "185px" }}>Mata Pelajaran</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 4px", width: "65px", textAlign: "center" }}>Nilai Akhir</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 6px", textAlign: "center" }}>Capaian Kompetensi</th>
               </tr>
             </thead>
             <tbody>
               {displayedGrades.length === 0 ? (
                 <tr>
-                  <td colSpan={4} style={{ border: "1px solid #000000", padding: "12px", textAlign: "center", fontStyle: "italic", color: "#6b7280" }}>
+                  <td colSpan={4} style={{ border: "0.5pt solid #000000", padding: "12px", textAlign: "center", fontStyle: "italic", color: "#6b7280" }}>
                     Belum ada nilai mata pelajaran tercatat.
                   </td>
                 </tr>
               ) : (
                 displayedGrades.map((g, idx) => (
                   <tr key={g.subjectCode}>
-                    <td style={{ border: "1px solid #000000", padding: "3.5px 4px", textAlign: "center" }}>{idx + 1}</td>
-                    <td style={{ border: "1px solid #000000", padding: "3.5px 6px", fontWeight: "bold" }}>{g.subjectName}</td>
-                    <td style={{ border: "1px solid #000000", padding: "3.5px 4px", textAlign: "center", fontWeight: "bold" }}>{formatReportScore(g.finalScore)}</td>
-                    <td style={{ border: "1px solid #000000", padding: "3.5px 6px", lineHeight: "1.3", color: "#000000" }}>
+                    <td style={{ border: "0.5pt solid #000000", padding: "3.5px 4px", textAlign: "center" }}>{idx + 1}</td>
+                    <td style={{ border: "0.5pt solid #000000", padding: "3.5px 6px", fontWeight: "bold" }}>{g.subjectName}</td>
+                    <td style={{ border: "0.5pt solid #000000", padding: "3.5px 4px", textAlign: "center", fontWeight: "bold" }}>{formatReportScore(g.finalScore)}</td>
+                    <td style={{ border: "0.5pt solid #000000", padding: "3.5px 6px", lineHeight: "1.3", color: "#000000" }}>
                       {getDisplayNarrative(g)}
                     </td>
                   </tr>
@@ -469,19 +466,21 @@ export function ReportCardPrintView({
 
         {/* HALAMAN 2: KOKURIKULER, EKSTRAKURIKULER, KETIDAKHADIRAN, CATATAN, TANGGAPAN, TANDA TANGAN (Sesuai Referensi Gambar 2) */}
         <div
-          className="report-sheet-page shadow-sm border border-neutral-200 print:shadow-none print:border-none"
+          className="report-sheet-page print:shadow-none print:border-none"
           style={{
             backgroundColor: "#ffffff",
             color: "#000000",
             boxSizing: "border-box",
             width: "100%",
-            padding: "1in 0.75in", // Moderate margin: Top 1", Bottom 1", Left 0.75", Right 0.75"
+            padding: "0.5in 0.75in 0.75in 0.75in", // Compact top margin: Top 0.5", Bottom 0.75", Left 0.75", Right 0.75"
+            border: "none",
+            boxShadow: "none",
           }}
         >
           {/* Kotak Kokurikuler */}
           <div
             style={{
-              border: "1px solid #000000",
+              border: "0.5pt solid #000000",
               fontSize: "10.5px",
               marginBottom: "14px",
             }}
@@ -492,7 +491,7 @@ export function ReportCardPrintView({
                 fontWeight: "bold",
                 textAlign: "center",
                 padding: "4px 8px",
-                borderBottom: "1px solid #000000",
+                borderBottom: "0.5pt solid #000000",
               }}
             >
               Kokurikuler
@@ -509,25 +508,25 @@ export function ReportCardPrintView({
               style={{
                 width: "100%",
                 borderCollapse: "collapse",
-                border: "1px solid #000000",
+                border: "0.5pt solid #000000",
                 fontSize: "10.5px",
               }}
             >
               <thead>
                 <tr style={{ backgroundColor: "#E0E0E0", textAlign: "center", fontWeight: "bold" }}>
-                  <th style={{ border: "1px solid #000000", padding: "4px", width: "32px" }}>No</th>
-                  <th style={{ border: "1px solid #000000", padding: "4px 8px", width: "200px" }}>Ekstrakurikuler</th>
-                  <th style={{ border: "1px solid #000000", padding: "4px 8px" }}>Keterangan</th>
+                  <th style={{ border: "0.5pt solid #000000", padding: "4px", width: "32px" }}>No</th>
+                  <th style={{ border: "0.5pt solid #000000", padding: "4px 8px", width: "200px" }}>Ekstrakurikuler</th>
+                  <th style={{ border: "0.5pt solid #000000", padding: "4px 8px" }}>Keterangan</th>
                 </tr>
               </thead>
               <tbody>
                 {activeExtracurriculars.map((e, idx) => (
                   <tr key={e.name}>
-                    <td style={{ border: "1px solid #000000", padding: "3.5px 4px", textAlign: "center" }}>{idx + 1}</td>
-                    <td style={{ border: "1px solid #000000", padding: "3.5px 8px" }}>{e.name}</td>
+                    <td style={{ border: "0.5pt solid #000000", padding: "3.5px 4px", textAlign: "center" }}>{idx + 1}</td>
+                    <td style={{ border: "0.5pt solid #000000", padding: "3.5px 8px" }}>{e.name}</td>
                     <td
                       style={{
-                        border: "1px solid #000000",
+                        border: "0.5pt solid #000000",
                         padding: "3.5px 8px",
                         textAlign: e.description && e.description !== "-" ? "left" : "center",
                       }}
@@ -554,7 +553,7 @@ export function ReportCardPrintView({
               style={{
                 width: "100%",
                 borderCollapse: "collapse",
-                border: "1px solid #000000",
+                border: "0.5pt solid #000000",
                 fontSize: "10.5px",
               }}
             >
@@ -564,7 +563,7 @@ export function ReportCardPrintView({
                     colSpan={3}
                     style={{
                       backgroundColor: "#E0E0E0",
-                      border: "1px solid #000000",
+                      border: "0.5pt solid #000000",
                       padding: "4px 6px",
                       textAlign: "center",
                       fontWeight: "bold",
@@ -576,23 +575,23 @@ export function ReportCardPrintView({
               </thead>
               <tbody>
                 <tr>
-                  <td style={{ border: "1px solid #000000", padding: "3.5px 6px" }}>Sakit</td>
-                  <td style={{ border: "1px solid #000000", padding: "3.5px", textAlign: "center", width: "16px" }}>:</td>
-                  <td style={{ border: "1px solid #000000", padding: "3.5px 6px", textAlign: "center" }}>
+                  <td style={{ border: "0.5pt solid #000000", padding: "3.5px 6px" }}>Sakit</td>
+                  <td style={{ border: "0.5pt solid #000000", padding: "3.5px", textAlign: "center", width: "16px" }}>:</td>
+                  <td style={{ border: "0.5pt solid #000000", padding: "3.5px 6px", textAlign: "center" }}>
                     {homeroom?.sickDays !== undefined ? `${homeroom.sickDays} hari` : "11 hari"}
                   </td>
                 </tr>
                 <tr>
-                  <td style={{ border: "1px solid #000000", padding: "3.5px 6px" }}>Izin</td>
-                  <td style={{ border: "1px solid #000000", padding: "3.5px", textAlign: "center", width: "16px" }}>:</td>
-                  <td style={{ border: "1px solid #000000", padding: "3.5px 6px", textAlign: "center" }}>
+                  <td style={{ border: "0.5pt solid #000000", padding: "3.5px 6px" }}>Izin</td>
+                  <td style={{ border: "0.5pt solid #000000", padding: "3.5px", textAlign: "center", width: "16px" }}>:</td>
+                  <td style={{ border: "0.5pt solid #000000", padding: "3.5px 6px", textAlign: "center" }}>
                     {homeroom?.permissionDays ? `${homeroom.permissionDays} hari` : "hari"}
                   </td>
                 </tr>
                 <tr>
-                  <td style={{ border: "1px solid #000000", padding: "3.5px 6px" }}>Tanpa Keterangan</td>
-                  <td style={{ border: "1px solid #000000", padding: "3.5px", textAlign: "center", width: "16px" }}>:</td>
-                  <td style={{ border: "1px solid #000000", padding: "3.5px 6px", textAlign: "center" }}>
+                  <td style={{ border: "0.5pt solid #000000", padding: "3.5px 6px" }}>Tanpa Keterangan</td>
+                  <td style={{ border: "0.5pt solid #000000", padding: "3.5px", textAlign: "center", width: "16px" }}>:</td>
+                  <td style={{ border: "0.5pt solid #000000", padding: "3.5px 6px", textAlign: "center" }}>
                     {homeroom?.absentDays ? `${homeroom.absentDays} hari` : "hari"}
                   </td>
                 </tr>
@@ -600,14 +599,14 @@ export function ReportCardPrintView({
             </table>
 
             {/* Kotak Catatan Wali Kelas */}
-            <div style={{ border: "1px solid #000000", fontSize: "10.5px" }}>
+            <div style={{ border: "0.5pt solid #000000", fontSize: "10.5px" }}>
               <div
                 style={{
                   backgroundColor: "#E0E0E0",
                   fontWeight: "bold",
                   textAlign: "center",
                   padding: "4px 8px",
-                  borderBottom: "1px solid #000000",
+                  borderBottom: "0.5pt solid #000000",
                 }}
               >
                 Catatan Wali Kelas
@@ -622,7 +621,7 @@ export function ReportCardPrintView({
           {/* Kotak Tanggapan Orang Tua/Wali Murid */}
           <div
             style={{
-              border: "1px solid #000000",
+              border: "0.5pt solid #000000",
               fontSize: "10.5px",
               marginBottom: "18px",
             }}
@@ -633,7 +632,7 @@ export function ReportCardPrintView({
                 fontWeight: "bold",
                 textAlign: "center",
                 padding: "4px 8px",
-                borderBottom: "1px solid #000000",
+                borderBottom: "0.5pt solid #000000",
               }}
             >
               Tanggapan Orang Tua/Wali Murid
@@ -647,7 +646,7 @@ export function ReportCardPrintView({
           {(semester === 2 || homeroom?.promotionDecision) && (
             <div
               style={{
-                border: "1px solid #000000",
+                border: "0.5pt solid #000000",
                 padding: "6px 10px",
                 fontSize: "10.5px",
                 marginBottom: "14px",
@@ -667,7 +666,7 @@ export function ReportCardPrintView({
           )}
 
           {/* Blok 3 Tanda Tangan */}
-          <div style={{ marginTop: "20px", fontSize: "11px", lineHeight: "1.4" }}>
+          <div style={{ marginTop: "28px", fontSize: "11px", lineHeight: "1.4" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", textAlign: "center" }}>
               <div style={{ width: "180px" }}>
                 <p style={{ margin: 0 }}>Mengetahui<br />Orangtua/Wali,</p>
@@ -708,26 +707,29 @@ export function ReportCardPrintView({
       }}
     >
       <div
-        className="report-sheet-page shadow-sm border border-neutral-200 print:shadow-none print:border-none"
+        className="report-sheet-page print:shadow-none print:border-none"
         style={{
           backgroundColor: "#ffffff",
           color: "#000000",
           boxSizing: "border-box",
           width: "100%",
-          padding: "1in 0.75in", // Moderate margin: Top 1", Bottom 1", Left 0.75", Right 0.75"
+          padding: "0.5in 0.75in 0.75in 0.75in", // Compact top margin: Top 0.5", Bottom 0.75", Left 0.75", Right 0.75"
+            border: "none",
+            boxShadow: "none",
         }}
       >
         {showKop && <RaporLetterhead institution={student.jenjang} />}
 
         {/* Judul Dokumen */}
-        <div style={{ textAlign: "center", marginBottom: "16px" }}>
+        <div style={{ textAlign: "center", marginBottom: "12px" }}>
           <h2
             style={{
-              fontSize: "15px",
+              fontSize: "14px",
               fontWeight: "bold",
-              margin: "0 0 2px 0",
+              margin: "0 0 3px 0",
               textTransform: "uppercase",
               letterSpacing: "0.5px",
+              lineHeight: "1.0",
             }}
           >
             {period === "STS"
@@ -736,10 +738,11 @@ export function ReportCardPrintView({
           </h2>
           <h3
             style={{
-              fontSize: "13px",
+              fontSize: "12.5px",
               fontWeight: "bold",
               margin: 0,
               textTransform: "uppercase",
+              lineHeight: "1.0",
             }}
           >
             MATA PELAJARAN DINIYAH
@@ -747,57 +750,46 @@ export function ReportCardPrintView({
         </div>
 
         {/* Identitas Santri 2 Kolom Ringkas Rapi */}
-        <div
+        <table
           style={{
-            display: "grid",
-            gridTemplateColumns: "1.2fr 0.8fr",
-            gap: "24px",
+            width: "100%",
+            borderCollapse: "collapse",
             fontSize: "11px",
-            lineHeight: "1.45",
+            lineHeight: "1.0",
             marginBottom: "14px",
             color: "#000000",
           }}
         >
-          <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "11px" }}>
-            <tbody>
-              <tr>
-                <td style={{ width: "85px", padding: "1.5px 0", verticalAlign: "top" }}>Nama Murid</td>
-                <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                <td style={{ padding: "1.5px 0", verticalAlign: "top", fontWeight: "bold" }}>{cleanStudentName(student.nama)}</td>
-              </tr>
-              <tr>
-                <td style={{ width: "85px", padding: "1.5px 0", verticalAlign: "top" }}>NISN</td>
-                <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{student.nisn || "-"}</td>
-              </tr>
-              <tr>
-                <td style={{ width: "85px", padding: "1.5px 0", verticalAlign: "top" }}>Nama Sekolah</td>
-                <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{instHeader.institutionName}</td>
-              </tr>
-            </tbody>
-          </table>
-
-          <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "11px" }}>
-            <tbody>
-              <tr>
-                <td style={{ width: "80px", padding: "1.5px 0", verticalAlign: "top" }}>Kelas</td>
-                <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                <td style={{ padding: "1.5px 0", verticalAlign: "top", fontWeight: "bold" }}>{student.kelas}</td>
-              </tr>
-              <tr>
-                <td style={{ width: "80px", padding: "1.5px 0", verticalAlign: "top" }}>Semester</td>
-                <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{semester}</td>
-              </tr>
-              <tr>
-                <td style={{ width: "80px", padding: "1.5px 0", verticalAlign: "top" }}>Tahun Ajaran</td>
-                <td style={{ width: "12px", padding: "1.5px 0", verticalAlign: "top", textAlign: "center" }}>:</td>
-                <td style={{ padding: "1.5px 0", verticalAlign: "top" }}>{academicYear}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+          <tbody>
+            <tr>
+              <td style={{ width: "85px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Nama Murid</td>
+              <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+              <td style={{ padding: "2.5px 0", verticalAlign: "top", fontWeight: "bold", lineHeight: "1.0" }}>{cleanStudentName(student.nama)}</td>
+              <td style={{ width: "36px", padding: "2.5px 0" }}></td>
+              <td style={{ width: "75px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Kelas</td>
+              <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+              <td style={{ padding: "2.5px 0", verticalAlign: "top", fontWeight: "bold", lineHeight: "1.0" }}>{student.kelas}</td>
+            </tr>
+            <tr>
+              <td style={{ width: "85px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>NISN</td>
+              <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+              <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{student.nisn || "-"}</td>
+              <td style={{ width: "36px", padding: "2.5px 0" }}></td>
+              <td style={{ width: "75px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Semester</td>
+              <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+              <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{semester}</td>
+            </tr>
+            <tr>
+              <td style={{ width: "85px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Nama Sekolah</td>
+              <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+              <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{instHeader.institutionName}</td>
+              <td style={{ width: "36px", padding: "2.5px 0" }}></td>
+              <td style={{ width: "75px", padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>Tahun Ajaran</td>
+              <td style={{ width: "12px", padding: "2.5px 0", verticalAlign: "top", textAlign: "center", lineHeight: "1.0" }}>:</td>
+              <td style={{ padding: "2.5px 0", verticalAlign: "top", lineHeight: "1.0" }}>{academicYear}</td>
+            </tr>
+          </tbody>
+        </table>
 
         {/* Bagian A. Ketercapaian Hasil Belajar (6 Mapel Diniyah) */}
         <div style={{ marginBottom: "16px" }}>
@@ -815,32 +807,32 @@ export function ReportCardPrintView({
             style={{
               width: "100%",
               borderCollapse: "collapse",
-              border: "1px solid #000000",
+              border: "0.5pt solid #000000",
               fontSize: "10.5px",
             }}
           >
             <thead>
               <tr style={{ backgroundColor: "#E0E0E0", textAlign: "center", fontWeight: "bold" }}>
-                <th style={{ border: "1px solid #000000", padding: "5px 4px", width: "32px", textAlign: "center" }}>No</th>
-                <th style={{ border: "1px solid #000000", padding: "5px 6px", textAlign: "center", width: "170px" }}>Mata Pelajaran</th>
-                <th style={{ border: "1px solid #000000", padding: "5px 4px", width: "70px", textAlign: "center" }}>Nilai Akhir</th>
-                <th style={{ border: "1px solid #000000", padding: "5px 6px", textAlign: "center" }}>Capaian Kompetensi</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 4px", width: "32px", textAlign: "center" }}>No</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 6px", textAlign: "center", width: "170px" }}>Mata Pelajaran</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 4px", width: "70px", textAlign: "center" }}>Nilai Akhir</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 6px", textAlign: "center" }}>Capaian Kompetensi</th>
               </tr>
             </thead>
             <tbody>
               {displayedGrades.length === 0 ? (
                 <tr>
-                  <td colSpan={4} style={{ border: "1px solid #000000", padding: "12px", textAlign: "center", fontStyle: "italic", color: "#6b7280" }}>
+                  <td colSpan={4} style={{ border: "0.5pt solid #000000", padding: "12px", textAlign: "center", fontStyle: "italic", color: "#6b7280" }}>
                     Belum ada nilai mata pelajaran tercatat.
                   </td>
                 </tr>
               ) : (
                 displayedGrades.map((g, idx) => (
                   <tr key={g.subjectCode}>
-                    <td style={{ border: "1px solid #000000", padding: "4px", textAlign: "center" }}>{idx + 1}</td>
-                    <td style={{ border: "1px solid #000000", padding: "4px 6px", fontWeight: "bold" }}>{g.subjectName}</td>
-                    <td style={{ border: "1px solid #000000", padding: "4px", textAlign: "center", fontWeight: "bold" }}>{formatReportScore(g.finalScore)}</td>
-                    <td style={{ border: "1px solid #000000", padding: "4px 6px", lineHeight: "1.35", color: "#000000" }}>
+                    <td style={{ border: "0.5pt solid #000000", padding: "4px", textAlign: "center" }}>{idx + 1}</td>
+                    <td style={{ border: "0.5pt solid #000000", padding: "4px 6px", fontWeight: "bold" }}>{g.subjectName}</td>
+                    <td style={{ border: "0.5pt solid #000000", padding: "4px", textAlign: "center", fontWeight: "bold" }}>{formatReportScore(g.finalScore)}</td>
+                    <td style={{ border: "0.5pt solid #000000", padding: "4px 6px", lineHeight: "1.35", color: "#000000" }}>
                       {getDisplayNarrative(g)}
                     </td>
                   </tr>
@@ -866,34 +858,34 @@ export function ReportCardPrintView({
             style={{
               width: "100%",
               borderCollapse: "collapse",
-              border: "1px solid #000000",
+              border: "0.5pt solid #000000",
               fontSize: "10.5px",
             }}
           >
             <thead>
               <tr style={{ backgroundColor: "#E0E0E0", textAlign: "center", fontWeight: "bold" }}>
-                <th style={{ border: "1px solid #000000", padding: "5px 4px", width: "32px", textAlign: "center" }}>No</th>
-                <th style={{ border: "1px solid #000000", padding: "5px 6px", textAlign: "center", width: "170px" }}>Mata Pelajaran</th>
-                <th style={{ border: "1px solid #000000", padding: "5px 6px", textAlign: "center" }}>Capaian Hafalan Murid</th>
-                <th style={{ border: "1px solid #000000", padding: "5px 6px", textAlign: "center" }}>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 4px", width: "32px", textAlign: "center" }}>No</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 6px", textAlign: "center", width: "170px" }}>Mata Pelajaran</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 6px", textAlign: "center" }}>Capaian Hafalan Murid</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 6px", textAlign: "center" }}>
                   {period === "STS"
                     ? `Target Hafalan Tengah Semester ${semester}`
                     : `Target Hafalan Semester ${semester}`}
                 </th>
-                <th style={{ border: "1px solid #000000", padding: "5px 4px", width: "95px", textAlign: "center" }}>KETERANGAN</th>
+                <th style={{ border: "0.5pt solid #000000", padding: "5px 4px", width: "95px", textAlign: "center" }}>KETERANGAN</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td style={{ border: "1px solid #000000", padding: "4px", textAlign: "center" }}>1</td>
-                <td style={{ border: "1px solid #000000", padding: "4px 6px", fontWeight: "bold" }}>Hadits Arba&apos;in</td>
-                <td style={{ border: "1px solid #000000", padding: "4px 6px" }}>
+                <td style={{ border: "0.5pt solid #000000", padding: "4px", textAlign: "center" }}>1</td>
+                <td style={{ border: "0.5pt solid #000000", padding: "4px 6px", fontWeight: "bold" }}>Hadits Arba&apos;in</td>
+                <td style={{ border: "0.5pt solid #000000", padding: "4px 6px" }}>
                   {homeroom?.haditsAchievement || "3 Hadits Arba'in"}
                 </td>
-                <td style={{ border: "1px solid #000000", padding: "4px 6px" }}>
+                <td style={{ border: "0.5pt solid #000000", padding: "4px 6px" }}>
                   {homeroom?.haditsTarget || "3 Hadits Arba'in"}
                 </td>
-                <td style={{ border: "1px solid #000000", padding: "4px", textAlign: "center", fontWeight: "bold" }}>
+                <td style={{ border: "0.5pt solid #000000", padding: "4px", textAlign: "center", fontWeight: "bold" }}>
                   Tuntas
                 </td>
               </tr>

@@ -232,7 +232,8 @@ export default defineSchema({
     studentName: v.string(),
     className: v.string(),
     institution: v.union(v.literal("SMPITA"), v.literal("SMAITA"), v.literal("MTA")),
-    dailyScore: v.number(), // rata-rata PH/Tugas
+    dailyScore: v.number(), // rata-rata PH/Tugas (Umum) atau NRUH / Ulangan Harian (Diniyah)
+    taskScore: v.optional(v.number()), // NRTH / Tugas Harian (khusus Diniyah)
     dailyAssessments: v.optional(
       v.object({
         ph: v.optional(
@@ -248,6 +249,7 @@ export default defineSchema({
     ),
     midtermScore: v.number(), // STS / PTS
     finalExamScore: v.number(), // SAS / PAS
+    attitudeScore: v.optional(v.number()), // NRSKK / Sikap & Akhlak (khusus Diniyah)
     finalScore: v.number(), // Nilai Akhir Rapor (NAR)
     predicate: v.union(v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D")),
     competencyNarrative: v.string(),

@@ -69,21 +69,45 @@ Pada sidebar aplikasi, ditambahkan grup navigasi **E-Rapor** dengan entri:
 
 Layar ini dirancang dengan standar `@media print` sehingga saat dicetak langsung melalui tombol cetak peramban (`Ctrl + P` / `Cmd + P`), halaman yang tercetak presisi berukuran A4 tanpa terpotong.
 
-### A. Struktur KOP Resmi SiPAKSa Berdasarkan Lembaga
+### A. Struktur KOP Resmi SiPAKSa / KOP ICT Berdasarkan Lembaga
 
-KOP berada di bagian paling atas lembar rapor, bergaris ganda tebal tipis:
+KOP berada di bagian paling atas lembar rapor, bergaris ganda atau tebal standar dokumen kedinasan:
 
 ```text
 +-----------------------------------------------------------------------------------+
-|  [LOGO]                     YAYASAN AT-TAUHID AL ISLAMY                           |
-|                    KOTA PANGKALPINANG - BANGKA BELITUNG                           |
-|                 [NAMA LEMBAGA RESMI SESUAI DATA SANTRI]                           |
-|       Alamat: Jl. Gerunggang Dalam Kel. Air Kepala Tujuh Kec. Gerunggang          |
-|                 Kota Pangkalpinang, Provinsi Kepulauan Bangka Belitung            |
+|  [LOGO ICT]                     PONDOK PESANTREN                      [LOGO UNIT] |
+|                    ISLAMIC CENTRE AT-TAUHID BANGKA BELITUNG                       |
+|                 [NAMA UNIT RESMI SESUAI DATA SANTRI / JENJANG]                    |
+|                              NPSN: [NOMOR NPSN]                                   |
+|       Alamat: Jl. Gerunggang dalam RT 08 RW 03, Kel. Air Kepala Tujuh             |
+|                 Kec. Gerunggang Kota Pangkalpinang - Kep. Bangka Belitung         |
 +===================================================================================+
 ```
 
-**Aturan Penamaan Lembaga Dinamis**:
+#### Standar Baku Ukuran Font KOP ICT
+
+| Urutan | Identitas KOP | Ukuran | Format / Gaya |
+| :---: | :--- | :---: | :---: |
+| 1 | `PONDOK PESANTREN` | 15 pt | Bold |
+| 2 | `ISLAMIC CENTRE AT-TAUHID BANGKA BELITUNG` | 15 pt | Bold |
+| 3 | Nama unit (`SDITA` / `SMPITA` / `SMAITA` / `MTA`) | 12 pt | Bold |
+| 4 | NPSN (khusus unit sekolah) | 10 pt | Regular |
+| 5 | Alamat lengkap | 9 pt | Italic |
+
+#### Aturan Teknis Tata Letak KOP ICT
+| Komponen | Ketentuan |
+| :--- | :--- |
+| Posisi tulisan | Rata tengah (*center*) |
+| Jarak antarbaris | 1,0–1,15 (*line-height: 1.0 - 1.15*) |
+| Warna tulisan | Hitam pekat (`#000000`) |
+| Warna kertas | Putih bersih (`#ffffff`) |
+| Garis bawah KOP | Garis ganda atau satu garis tebal kedinasan |
+| Ketebalan garis | 1–1,5 pt |
+| Jarak garis dari alamat | 3–5 mm |
+
+**Aturan Penamaan Unit Lembaga Dinamis**:
+- Bila santri dari lembaga **SDITA**:
+  - Baris Lembaga: `SD ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID`
 - Bila santri dari lembaga **SMPITA**:
   - Baris Lembaga: `SMP ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID`
   - NPSN: `69988220`
@@ -123,7 +147,7 @@ Sistem mengadopsi struktur visual yang identik dengan 4 berkas rujukan PDF resmi
   - Judul Terpusat: `PENCAPAIAN KOMPETENSI MURID / SUMATIF AKHIR SEMESTER`
   - Identitas Santri 2 Kolom identik.
   - Tabel Nilai 10 Mapel Umum (`No`, `Mata Pelajaran`, `Nilai Akhir`, `Capaian Kompetensi`).
-  - Bagian `Kokurikuler`: Kotak berbingkai dengan bar judul abu-abu `#E0E0E0` dan narasi perkembangan dimensi religius & adab santri.
+  - Bagian `Kokurikuler`: Kotak berbingkai dengan bar judul abu-abu `#E0E0E0` dan narasi perkembangan dimensi religius & adab santri, dengan teks baku resmi: *"Alhamdulillah, ananda menunjukkan semangat beribadah, shalat berjamaah, muraja’ah, menghafal Al-Qur’an, serta menjaga adab kepada guru dan teman. Semoga Allah senantiasa membimbing ananda untuk istiqamah, mencintai Al-Qur’an, dan memberkahi setiap langkahnya."*.
 - **Halaman 2**:
   - Rekap identitas ringkas di baris atas.
   - Bagian `Ekstrakurikuler`: Tabel 8 baris aktivitas (`No`, `Kegiatan Ekstrakurikuler`, `Predikat`, `Keterangan`).

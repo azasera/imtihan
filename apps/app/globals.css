@@ -144,8 +144,10 @@
     padding: 0 !important;
   }
   .report-sheet-page {
-    padding: 1in 0.75in 1in 0.75in !important;
+    padding: 0.5in 0.75in 0.75in 0.75in !important;
     box-sizing: border-box !important;
+    border: none !important;
+    box-shadow: none !important;
     page-break-after: always;
     break-after: page;
   }

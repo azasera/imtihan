@@ -138,9 +138,11 @@ export const getSubjectGradesForClass = query({
         className: s.kelas,
         institution: s.jenjang,
         dailyScore: g?.dailyScore ?? 0,
+        taskScore: g?.taskScore ?? 0,
         dailyAssessments: g?.dailyAssessments,
         midtermScore: g?.midtermScore ?? 0,
         finalExamScore: g?.finalExamScore ?? 0,
+        attitudeScore: g?.attitudeScore ?? 0,
         finalScore: g?.finalScore ?? 0,
         predicate: g?.predicate ?? "D",
         competencyNarrative: g?.competencyNarrative ?? "",
@@ -178,13 +180,14 @@ export const getClassLeger = query({
       "PAI", "PP", "BINDO", "MTK", "IPA", "IPS", "BING", "PJOK", "INFOR", "PRA",
       "AQIDAH", "ADAB", "FIQIH", "BARAB", "B_ARAB", "NAHWU", "SHIROH"
     ]
-    const rawActive = allSubjects.filter(
-      (s) => s.isActive !== false && officialOrder.includes(s.code.toUpperCase())
-    )
+    const rawActive = allSubjects.filter((s) => s.isActive !== false)
     const activeSubjects = [...rawActive].sort((a, b) => {
       const idxA = officialOrder.indexOf(a.code.toUpperCase())
       const idxB = officialOrder.indexOf(b.code.toUpperCase())
-      return idxA - idxB
+      const rankA = idxA === -1 ? 999 : idxA
+      const rankB = idxB === -1 ? 999 : idxB
+      if (rankA !== rankB) return rankA - rankB
+      return a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
     })
 
     // Petakan nilai per santri
@@ -262,7 +265,7 @@ export const getClassLeger = query({
     }
 
     return {
-      subjects: activeSubjects.map((s) => ({ code: s.code, name: s.name })),
+      subjects: activeSubjects.map((s) => ({ code: s.code, name: s.name, category: s.category })),
       students: rows,
     }
   },
@@ -306,7 +309,7 @@ export const getStudentReportCard = query({
       .first()
 
     const allSubjects = await ctx.db.query("subjects").collect()
-    const subjectMap = new Map(allSubjects.map((s) => [s.code, s.name]))
+    const subjectMap = new Map(allSubjects.map((s) => [s.code, s]))
 
     const header = getInstitutionHeader(student.jenjang)
 
@@ -333,7 +336,8 @@ export const getStudentReportCard = query({
       header,
       grades: grades.map((g) => ({
         subjectCode: g.subjectCode,
-        subjectName: subjectMap.get(g.subjectCode) ?? g.subjectCode,
+        subjectName: subjectMap.get(g.subjectCode)?.name ?? g.subjectCode,
+        category: subjectMap.get(g.subjectCode)?.category,
         dailyScore: g.dailyScore,
         midtermScore: g.midtermScore,
         finalExamScore: g.finalExamScore,
@@ -380,7 +384,7 @@ export const getClassReportCards = query({
     if (students.length === 0) return []
 
     const allSubjects = await ctx.db.query("subjects").collect()
-    const subjectMap = new Map(allSubjects.map((s) => [s.code, s.name]))
+    const subjectMap = new Map(allSubjects.map((s) => [s.code, s]))
 
     const classSetting = await ctx.db
       .query("classSettings")
@@ -437,7 +441,8 @@ export const getClassReportCards = query({
         header,
         grades: grades.map((g) => ({
           subjectCode: g.subjectCode,
-          subjectName: subjectMap.get(g.subjectCode) ?? g.subjectCode,
+          subjectName: subjectMap.get(g.subjectCode)?.name ?? g.subjectCode,
+          category: subjectMap.get(g.subjectCode)?.category,
           dailyScore: g.dailyScore,
           midtermScore: g.midtermScore,
           finalExamScore: g.finalExamScore,

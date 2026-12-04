@@ -18,15 +18,15 @@ describe("Pengisian dan Tampilan Catatan Kokurikuler Rapor", () => {
     assert.match(printViewSource, /export const DEFAULT_KOKURIKULER_NOTE =/)
     assert.match(
       printViewSource,
-      /Ananda sudah baik dalam keimanan dan ketakwaan terhadap Tuhan Yang Maha Esa/
+      /Alhamdulillah, ananda menunjukkan semangat beribadah/
     )
     assert.match(
       printViewSource,
-      /melaksanakan sholat berjamaah di masjid/
+      /shalat berjamaah, muraja’ah, menghafal Al-Qur’an/
     )
     assert.match(
       printViewSource,
-      /menjaga adab terhadap teman dan guru/
+      /menjaga adab kepada guru dan teman/
     )
   })
 

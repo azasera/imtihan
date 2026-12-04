@@ -53,7 +53,7 @@ Pelaksanaan ujian konvensional berbasis kertas (paper-based test) di pesantren s
   - Penarikan nilai PH/Tugas, STS/PTS, dan SAS/PAS otomatis dari data sesi ujian CBT App Imtihan ke lembar nilai rapor guru mapel.
   - Otomatisasi deskripsi narasi Capaian Pembelajaran (CP/TP) berdasarkan perolehan skor nilai dan katalog capaian kompetensi.
   - Penilaian karakter 6 Dimensi Profil Pelajar Pancasila (P5), kegiatan ekstrakurikuler, absensi (S/I/A), dan capaian hafalan Hadits Arba'in & Tahfidz.
-  - KOP Rapor resmi SiPAKSa dinamis sesuai lembaga santri (`SMPITA`, `SMAITA`, `MTA`) di bawah naungan Yayasan At-Tauhid Al Islamy Bangka Belitung.
+  - KOP Rapor resmi SiPAKSa/ICT dinamis sesuai lembaga santri (`SDITA`, `SMPITA`, `SMAITA`, `MTA`) dengan standar baku tipografi KOP ICT (15 pt Bold untuk Pesantren & Islamic Centre, 12 pt Bold nama unit, 10 pt Regular NPSN, 9 pt Italic alamat, line-height 1,0–1,15, rata tengah, garis ganda/tebal 1–1,5 pt jarak 3–5 mm).
   - Buku Leger Nilai Kelas terpadu (ekspor `.xlsx`) dan Lembar Cetak Rapor Standar A4 siap cetak dan tanda tangan (Wali Kelas, Kepala Sekolah, Orang Tua).
 
 ### Out-of-scope (Fase mendatang)

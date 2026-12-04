@@ -6,31 +6,31 @@
     "name": "E-Imtihan At-Tauhid",
     "locale": "id-ID"
   },
-  "generatedDate": "2026-11-09",
+  "generatedDate": "2026-11-21",
   "guideType": "ui",
   "status": "draft",
   "sourceVersions": {
-    "prd": "0.9",
-    "uiGuide": "0.9",
-    "executionPlan": "0.18"
+    "prd": "0.11",
+    "uiGuide": "0.11",
+    "executionPlan": "0.20"
   },
   "artifacts": {
     "prd": {
       "directory": "PRD",
       "entry": "PRD/PRD.md",
-      "sourceVersion": "0.9",
+      "sourceVersion": "0.11",
       "status": "draft"
     },
     "uiGuide": {
       "directory": "UI",
       "entry": "UI/README.md",
-      "sourceVersion": "0.9",
+      "sourceVersion": "0.11",
       "status": "draft"
     },
     "executionPlan": {
       "directory": "EXECUTION",
       "entry": "EXECUTION/README.md",
-      "sourceVersion": "0.18",
+      "sourceVersion": "0.20",
       "status": "draft"
     }
   },
@@ -236,6 +236,13 @@
       "fromVersion": "0.7",
       "toVersion": "0.8",
       "reason": "Perencanaan Modul E-Rapor Kurikulum Merdeka & Diniyah At-Tauhid terintegrasi CBT dengan KOP Rapor resmi SiPAKSa sesuai lembaga (SMPITA, SMAITA, MTA) (CHG-012)"
+    },
+    {
+      "date": "2026-11-20",
+      "changed": "prd",
+      "fromVersion": "0.9",
+      "toVersion": "0.10",
+      "reason": "Standar baku ukuran font dan tata letak KOP ICT (15pt, 15pt, 12pt, 10pt, 9pt, line-height 1,0–1,15, rata tengah, warna hitam di atas putih, garis bawah 1–1,5pt jarak 3–5mm) pada lembar rapor dan dokumen cetak resmi (CHG-016)"
     }
   ],
   "openBlockers": [

@@ -631,6 +631,8 @@ export const addSubject = mutation({
     code: v.string(),
     name: v.string(),
     description: v.optional(v.string()),
+    category: v.optional(v.union(v.literal("umum"), v.literal("diniyah"))),
+    passingScore: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     await requireAuthenticatedUser(ctx)
@@ -645,6 +647,13 @@ export const addSubject = mutation({
       throw new Error("Kode singkat mata pelajaran harus diisi, misalnya FIQIH atau B_ARAB.")
     }
 
+    if (
+      args.passingScore !== undefined &&
+      (!Number.isFinite(args.passingScore) || args.passingScore < 0 || args.passingScore > 100)
+    ) {
+      throw new Error("KKM mata pelajaran harus berupa angka antara 0 hingga 100.")
+    }
+
     const taken = await ctx.db.query("subjects").withIndex("by_code", (idx) => idx.eq("code", code)).first()
     if (taken) {
       throw new Error(
@@ -657,6 +666,8 @@ export const addSubject = mutation({
       code,
       name,
       description: args.description?.trim(),
+      category: args.category,
+      passingScore: args.passingScore,
       isActive: true,
       createdAt: now,
       updatedAt: now,
@@ -674,6 +685,8 @@ export const renameSubject = mutation({
     name: v.string(),
     description: v.optional(v.string()),
     code: v.optional(v.string()),
+    category: v.optional(v.union(v.literal("umum"), v.literal("diniyah"))),
+    passingScore: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     await requireAuthenticatedUser(ctx)
@@ -682,6 +695,13 @@ export const renameSubject = mutation({
     const name = args.name.trim()
     if (!name) {
       throw new Error("Nama mata pelajaran harus diisi.")
+    }
+
+    if (
+      args.passingScore !== undefined &&
+      (!Number.isFinite(args.passingScore) || args.passingScore < 0 || args.passingScore > 100)
+    ) {
+      throw new Error("KKM mata pelajaran harus berupa angka antara 0 hingga 100.")
     }
 
     let newCode = subject.code
@@ -725,6 +745,8 @@ export const renameSubject = mutation({
       code: newCode,
       name,
       description: args.description?.trim(),
+      ...(args.category !== undefined ? { category: args.category } : {}),
+      ...(args.passingScore !== undefined ? { passingScore: args.passingScore } : {}),
       updatedAt: Date.now(),
     })
 

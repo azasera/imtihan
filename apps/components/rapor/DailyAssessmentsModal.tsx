@@ -54,6 +54,8 @@ interface DailyAssessmentsModalProps {
     updatedRows: Array<{
       santriId: string
       dailyScore: number
+      avgPh: number
+      avgTasks: number
       dailyAssessments: DailyAssessments
     }>
   ) => void
@@ -200,6 +202,8 @@ export function DailyAssessmentsModal({
   const handleSave = () => {
     const results = students.map((s) => {
       const assess = assessmentsMap[s.santriId] || { ph: [], tasks: [] }
+      const avgPh = calculateAveragePh(assess.ph, kkm)
+      const avgTasks = calculateAverageTasks(assess.tasks)
       const calculatedDaily = calculateCompositeDailyScore(assess.ph, assess.tasks, kkm)
 
       // Membersihkan tasks agar sesuai validasi array of numbers di Convex
@@ -208,6 +212,8 @@ export function DailyAssessmentsModal({
       return {
         santriId: s.santriId,
         dailyScore: calculatedDaily > 0 ? calculatedDaily : s.currentDailyScore,
+        avgPh,
+        avgTasks,
         dailyAssessments: {
           ph: assess.ph,
           tasks: cleanedTasks,

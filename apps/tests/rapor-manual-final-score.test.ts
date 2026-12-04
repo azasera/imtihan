@@ -64,7 +64,7 @@ describe("Penguncian Nilai Akhir Rapot Umum & Mode Fleksibel Rapot Diniyah", () 
     const source = fs.readFileSync(pagePath, "utf8")
 
     // Memastikan isCurrentSubjectDiniyah didefinisikan
-    assert.match(source, /const isCurrentSubjectDiniyah = isDiniyahSubject\(selectedSubject\)/)
+    assert.match(source, /const isCurrentSubjectDiniyah = isDiniyahSubject\(\s*selectedSubject/)
 
     // Memastikan editableGrades mengunci finalScore untuk mapel umum
     assert.match(source, /if \(!isCurrentSubjectDiniyah\) \{[\s\S]*?finalScore = calculatedNar/)
@@ -91,7 +91,7 @@ describe("Penguncian Nilai Akhir Rapot Umum & Mode Fleksibel Rapot Diniyah", () 
     assert.match(source, /isDiniyahSubject/)
 
     // Memastikan saveSubjectGrades hanya menerima g.finalScore manual jika isDiniyah
-    assert.match(source, /const isDiniyah = isDiniyahSubject\(args\.subjectCode\)/)
+    assert.match(source, /const isDiniyah = isDiniyahSubject\(args\.subjectCode/)
     assert.match(source, /isDiniyah && typeof g\.finalScore === "number" && !isNaN\(g\.finalScore\)\s*\?\s*g\.finalScore\s*:\s*calculatedNar/)
   })
 

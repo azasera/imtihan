@@ -22,34 +22,43 @@ export interface InstitutionLogoInfo {
  * Metadata KOP Rapor resmi SiPAKSa sesuai lembaga santri di bawah naungan
  * Pondok Pesantren Islamic Centre At-Tauhid / Yayasan At-Tauhid Al Islamy Bangka Belitung.
  */
-export const INSTITUTION_HEADERS: Record<Institution, InstitutionHeaderInfo> = {
+export const INSTITUTION_HEADERS: Record<string, InstitutionHeaderInfo> = {
+  SDITA: {
+    foundation: "YAYASAN AT-TAUHID AL ISLAMY BANGKA BELITUNG",
+    city: "KOTA PANGKALPINANG",
+    pesantrenTitle: "PONDOK PESANTREN",
+    pesantrenSubtitle: "ISLAMIC CENTRE AT-TAUHID BANGKA BELITUNG",
+    institutionName: "SD ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID",
+    address: "Jl. Gerunggang dalam RT 08 RW 03, Kel. Air Kepala Tujuh, Kec. Gerunggang Kota Pangkalpinang",
+    province: "Provinsi Kep. Bangka Belitung",
+  },
   SMPITA: {
     foundation: "YAYASAN AT-TAUHID AL ISLAMY BANGKA BELITUNG",
     city: "KOTA PANGKALPINANG",
     pesantrenTitle: "PONDOK PESANTREN",
-    pesantrenSubtitle: "ISLAMIC CENTRE  AT-TAUHID BANGKA BELITUNG",
+    pesantrenSubtitle: "ISLAMIC CENTRE AT-TAUHID BANGKA BELITUNG",
     institutionName: "SMP ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID",
     npsn: "69988220",
     address: "Jl. Gerunggang dalam RT 08 RW 03, Kel. Air Kepala Tujuh, Kec. Gerunggang Kota Pangkalpinang",
-    province: "Provinsi Kepulauan Bangka Belitung",
+    province: "Provinsi Kep. Bangka Belitung",
   },
   SMAITA: {
     foundation: "YAYASAN AT-TAUHID AL ISLAMY BANGKA BELITUNG",
     city: "KOTA PANGKALPINANG",
     pesantrenTitle: "PONDOK PESANTREN",
-    pesantrenSubtitle: "ISLAMIC CENTRE  AT-TAUHID BANGKA BELITUNG",
+    pesantrenSubtitle: "ISLAMIC CENTRE AT-TAUHID BANGKA BELITUNG",
     institutionName: "SMA ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID",
     address: "Jl. Gerunggang dalam RT 08 RW 03, Kel. Air Kepala Tujuh, Kec. Gerunggang Kota Pangkalpinang",
-    province: "Provinsi Kepulauan Bangka Belitung",
+    province: "Provinsi Kep. Bangka Belitung",
   },
   MTA: {
     foundation: "YAYASAN AT-TAUHID AL ISLAMY BANGKA BELITUNG",
     city: "KOTA PANGKALPINANG",
     pesantrenTitle: "PONDOK PESANTREN",
-    pesantrenSubtitle: "ISLAMIC CENTRE  AT-TAUHID BANGKA BELITUNG",
+    pesantrenSubtitle: "ISLAMIC CENTRE AT-TAUHID BANGKA BELITUNG",
     institutionName: "MANZHUMAH TAKHOSHUSH AL-QUR'AN AT-TAUHID",
     address: "Jl. Gerunggang dalam RT 08 RW 03, Kel. Air Kepala Tujuh, Kec. Gerunggang Kota Pangkalpinang",
-    province: "Provinsi Kepulauan Bangka Belitung",
+    province: "Provinsi Kep. Bangka Belitung",
   },
 }
 
@@ -67,7 +76,9 @@ export function getInstitutionLogos(institution: Institution | string): Institut
       ? "Logo MTA"
       : key === "SMAITA" || key.includes("SMA")
         ? "Logo SMAITA"
-        : "Logo SMPITA"
+        : key === "SDITA" || key.includes("SD")
+          ? "Logo SDITA"
+          : "Logo SMPITA"
 
   return {
     leftLogo: "/logo/ikon-ict.png",
@@ -84,10 +95,10 @@ export function getInstitutionHeader(institution?: Institution | string): Instit
       foundation: "YAYASAN AT-TAUHID AL ISLAMY BANGKA BELITUNG",
       city: "KOTA PANGKALPINANG",
       pesantrenTitle: "PONDOK PESANTREN",
-      pesantrenSubtitle: "ISLAMIC CENTRE  AT-TAUHID BANGKA BELITUNG",
+      pesantrenSubtitle: "ISLAMIC CENTRE AT-TAUHID BANGKA BELITUNG",
       institutionName: "PONDOK PESANTREN AT-TAUHID",
       address: "Jl. Gerunggang dalam RT 08 RW 03, Kel. Air Kepala Tujuh, Kec. Gerunggang Kota Pangkalpinang",
-      province: "Provinsi Kepulauan Bangka Belitung",
+      province: "Provinsi Kep. Bangka Belitung",
     }
   )
 }
@@ -98,6 +109,26 @@ export function getInstitutionHeader(institution?: Institution | string): Instit
  */
 export function calculateNAR(dailyScore: number, midtermScore: number, finalScore: number): number {
   const raw = (2 * dailyScore + midtermScore + finalScore) / 4
+  return Math.round(raw * 100) / 100
+}
+
+/**
+ * Menghitung Nilai Raport (NR) khusus Rapor Diniyah:
+ * NR = (2 * NRTH + 2 * NRUH + PTS + 2 * PAS + 3 * NRSKK) / 10
+ * - NRTH: Tugas Harian
+ * - NRUH: Ulangan Harian
+ * - PTS: Tengah Semester
+ * - PAS: Akhir Semester
+ * - NRSKK: Sikap/Akhlak
+ */
+export function calculateDiniyahNR(
+  nrth: number,
+  nruh: number,
+  pts: number,
+  pas: number,
+  nrskk: number
+): number {
+  const raw = (2 * nrth + 2 * nruh + pts + 2 * pas + 3 * nrskk) / 10
   return Math.round(raw * 100) / 100
 }
 
@@ -273,14 +304,49 @@ export const OFFICIAL_SUBJECTS: OfficialSubjectDefinition[] = [
 export const DINIYAH_SUBJECT_CODES = ["AQIDAH", "ADAB", "FIQIH", "BARAB", "B_ARAB", "NAHWU", "SHIROH"] as const
 export const UMUM_SUBJECT_CODES = ["PAI", "PP", "BINDO", "MTK", "IPA", "IPS", "BING", "PJOK", "INFOR", "PRA"] as const
 
-export function isDiniyahSubject(subjectCode: string): boolean {
-  const upper = subjectCode.toUpperCase().replace(/\s+/g, "")
-  return (DINIYAH_SUBJECT_CODES as readonly string[]).includes(upper) || upper.startsWith("DINIYAH")
+export function isDiniyahSubject(
+  subjectCode: string,
+  subjectName?: string,
+  category?: "umum" | "diniyah"
+): boolean {
+  if (category === "diniyah") return true
+  if (category === "umum") return false
+
+  const upperCode = (subjectCode || "").toUpperCase().replace(/[^A-Z0-9]/g, "")
+  const upperName = (subjectName || "").toUpperCase()
+
+  const diniyahKeywords = [
+    "AQIDAH",
+    "AKIDAH",
+    "ADAB",
+    "AKHLAK",
+    "FIQIH",
+    "FIQH",
+    "BARAB",
+    "ARAB",
+    "NAHWU",
+    "SHIROH",
+    "SIROH",
+    "TAHFIDZ",
+    "HADITS",
+    "HADIS",
+    "DINIYAH",
+    "TAFSIR",
+    "TAJWID",
+  ]
+
+  return (
+    diniyahKeywords.some((kw) => upperCode.includes(kw) || upperName.includes(kw)) ||
+    upperCode.startsWith("DINIYAH")
+  )
 }
 
-export function isUmumSubject(subjectCode: string): boolean {
-  const upper = subjectCode.toUpperCase().replace(/\s+/g, "")
-  return (UMUM_SUBJECT_CODES as readonly string[]).includes(upper) || (!isDiniyahSubject(upper) && upper !== "")
+export function isUmumSubject(
+  subjectCode: string,
+  subjectName?: string,
+  category?: "umum" | "diniyah"
+): boolean {
+  return !isDiniyahSubject(subjectCode, subjectName, category)
 }
 
 export function getDefaultCpForSubject(subjectCode: string): string {

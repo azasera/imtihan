@@ -38,4 +38,4 @@ Dokumen ini mendefinisikan entitas data konseptual untuk E-Imtihan At-Tauhid tan
 15. **ASESMEN_WALI_KELAS (HomeroomAssessment)**
    - Atribut: asesmen_id, periode_id, santri_id, kelas, wali_kelas_id, sakit, izin, alpa, data_ekskul (daftar: nama_ekskul, predikat, keterangan), target_hadits, capaian_hadits, keterangan_tahfidz, catatan_walas, keputusan_kenaikan (naik/tinggal/lulus), status_kunci (draft/final).
 16. **KOP_LEMBAGA (InstitutionLetterhead)**
-   - Atribut: jenjang (SMPITA / SMAITA / MTA), nama_yayasan ("YAYASAN AT-TAUHID AL ISLAMY BANGKA BELITUNG"), nama_lembaga_resmi, npsn, alamat, kelurahan, kecamatan, kota, provinsi, url_logo. Diambil langsung mengikuti format baku KOP Rapor SiPAKSa.
+   - Atribut: jenjang (SDITA / SMPITA / SMAITA / MTA), pesantren_title ("PONDOK PESANTREN", 15pt bold), pesantren_subtitle ("ISLAMIC CENTRE AT-TAUHID BANGKA BELITUNG", 15pt bold), nama_unit_resmi (12pt bold), npsn (10pt regular), alamat_lengkap (9pt italic), line_height (1.0–1.15), border_thickness (1–1.5pt), border_spacing (3–5mm), url_logo_kiri, url_logo_kanan. Mengikuti standar baku ukuran font dan tata letak KOP ICT resmi.

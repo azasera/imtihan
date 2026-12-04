@@ -66,9 +66,11 @@ import {
   exportSingleReportPdf,
   exportSeparatedReportsZip,
   exportCombinedReportsPdf,
+  type ReportCardPdfData,
 } from "@/lib/rapor-pdf"
 import {
   calculateNAR,
+  calculateDiniyahNR,
   getGradePredicate,
   generateCompetencyNarrative,
   getDefaultCpForSubject,
@@ -82,9 +84,11 @@ import {
 
 interface GradeOverride {
   dailyScore?: number
+  taskScore?: number
   dailyAssessments?: DailyAssessments
   midtermScore?: number
   finalExamScore?: number
+  attitudeScore?: number
   finalScore?: number
   isManualFinalScore?: boolean
   competencyNarrative?: string
@@ -96,7 +100,6 @@ export default function RaporPage() {
   const [selectedInstitution, setSelectedInstitution] = React.useState<Institution>("SMPITA")
   const [selectedClass, setSelectedClass] = React.useState("7A")
   const [selectedSubject, setSelectedSubject] = React.useState("PAI")
-  const isCurrentSubjectDiniyah = isDiniyahSubject(selectedSubject)
   const [subjectCategoryFilter, setSubjectCategoryFilter] = React.useState<"all" | "umum" | "diniyah">("all")
   const [currentCp, setCurrentCp] = React.useState(() => getDefaultCpForSubject("PAI"))
   const [isSyncingSubjects, setIsSyncingSubjects] = React.useState(false)
@@ -203,23 +206,41 @@ export default function RaporPage() {
 
   const availableSubjectsList = React.useMemo(() => {
     const rawList = subjects.length > 0 ? subjects.filter((s) => s.isActive !== false) : OFFICIAL_SUBJECTS
-    const officialFiltered = rawList.filter((s) =>
-      OFFICIAL_SUBJECTS.some((o) => o.code.toUpperCase() === s.code.toUpperCase())
-    )
-    const list = officialFiltered.length > 0 ? officialFiltered : OFFICIAL_SUBJECTS
+    const list = rawList.length > 0 ? rawList : OFFICIAL_SUBJECTS
     const sorted = [...list].sort((a, b) => {
       const idxA = OFFICIAL_SUBJECTS.findIndex((o) => o.code.toUpperCase() === a.code.toUpperCase())
       const idxB = OFFICIAL_SUBJECTS.findIndex((o) => o.code.toUpperCase() === b.code.toUpperCase())
-      return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB)
+      const rankA = idxA === -1 ? 999 : idxA
+      const rankB = idxB === -1 ? 999 : idxB
+      if (rankA !== rankB) return rankA - rankB
+      return a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
     })
-    const umumList = sorted.filter((s) => isUmumSubject(s.code))
-    const diniyahList = sorted.filter((s) => isDiniyahSubject(s.code))
+    const umumList = sorted.filter((s) =>
+      isUmumSubject(s.code, s.name, (s as { category?: "umum" | "diniyah" }).category)
+    )
+    const diniyahList = sorted.filter((s) =>
+      isDiniyahSubject(s.code, s.name, (s as { category?: "umum" | "diniyah" }).category)
+    )
     return {
       all: sorted,
       umum: umumList,
       diniyah: diniyahList,
     }
   }, [subjects])
+
+  const selectedSubjectObj = React.useMemo(
+    () => availableSubjectsList.all.find((s) => s.code === selectedSubject),
+    [availableSubjectsList.all, selectedSubject]
+  )
+
+  const isCurrentSubjectDiniyah = isDiniyahSubject(
+    selectedSubject,
+    selectedSubjectObj?.name,
+    (selectedSubjectObj as { category?: "umum" | "diniyah" } | undefined)?.category
+  )
+  const currentSubjectKkm =
+    (selectedSubjectObj as { passingScore?: number } | undefined)?.passingScore ??
+    (isCurrentSubjectDiniyah ? 70 : 75)
 
   const displayedSubjects = React.useMemo(() => {
     if (subjectCategoryFilter === "umum") return availableSubjectsList.umum
@@ -255,16 +276,15 @@ export default function RaporPage() {
   )
 
   const legerSubjects = React.useMemo(() => {
-    const dbSubjects = (classLeger?.subjects ?? []).filter((s) =>
-      OFFICIAL_SUBJECTS.some((o) => o.code.toUpperCase() === s.code.toUpperCase())
-    )
+    const dbSubjects = classLeger?.subjects ?? []
     const baseList =
-      dbSubjects.length === 16
+      dbSubjects.length > 0
         ? dbSubjects
-        : OFFICIAL_SUBJECTS.map((s) => ({ code: s.code, name: s.name }))
+        : OFFICIAL_SUBJECTS.map((s) => ({ code: s.code, name: s.name, category: s.category }))
     return baseList.filter((s) => {
-      if (legerFilter === "umum") return isUmumSubject(s.code)
-      if (legerFilter === "diniyah") return isDiniyahSubject(s.code)
+      const cat = (s as { category?: "umum" | "diniyah" }).category
+      if (legerFilter === "umum") return isUmumSubject(s.code, s.name, cat)
+      if (legerFilter === "diniyah") return isDiniyahSubject(s.code, s.name, cat)
       return true
     })
   }, [classLeger?.subjects, legerFilter])
@@ -275,15 +295,21 @@ export default function RaporPage() {
     return gradesData.map((g) => {
       const ov = gradeOverrides[g.santriId]
       const dailyScore = ov?.dailyScore !== undefined ? ov.dailyScore : g.dailyScore
+      const taskScore = ov?.taskScore !== undefined ? ov.taskScore : (g.taskScore ?? 0)
       const dailyAssessments =
         ov?.dailyAssessments !== undefined ? ov.dailyAssessments : (g as any).dailyAssessments
       const midtermScore = ov?.midtermScore !== undefined ? ov.midtermScore : g.midtermScore
       const finalExamScore = ov?.finalExamScore !== undefined ? ov.finalExamScore : g.finalExamScore
-      const calculatedNar = calculateNAR(dailyScore, midtermScore, finalExamScore)
+      const attitudeScore = ov?.attitudeScore !== undefined ? ov.attitudeScore : (g.attitudeScore ?? 0)
+      const calculatedNar = isCurrentSubjectDiniyah
+        ? calculateDiniyahNR(taskScore, dailyScore, midtermScore, finalExamScore, attitudeScore)
+        : calculateNAR(dailyScore, midtermScore, finalExamScore)
       const hasComponentOverride =
         ov?.dailyScore !== undefined ||
+        ov?.taskScore !== undefined ||
         ov?.midtermScore !== undefined ||
-        ov?.finalExamScore !== undefined
+        ov?.finalExamScore !== undefined ||
+        ov?.attitudeScore !== undefined
 
       let finalScore: number
       let isManualFinalScore: boolean
@@ -322,9 +348,11 @@ export default function RaporPage() {
         studentName: cleanStudentName(g.studentName),
         institution: g.institution as Institution,
         dailyScore,
+        taskScore,
         dailyAssessments,
         midtermScore,
         finalExamScore,
+        attitudeScore,
         finalScore,
         calculatedNar,
         isManualFinalScore,
@@ -457,7 +485,7 @@ export default function RaporPage() {
 
   const handleScoreChange = (
     santriId: string,
-    field: "dailyScore" | "midtermScore" | "finalExamScore" | "finalScore",
+    field: "dailyScore" | "taskScore" | "midtermScore" | "finalExamScore" | "attitudeScore" | "finalScore",
     value: number
   ) => {
     // Rapot Umum: Kunci nilai akhir, abaikan perubahan manual
@@ -469,9 +497,13 @@ export default function RaporPage() {
     const numericVal = Math.max(0, Math.min(100, Math.round(rawVal)))
     const currentGrade = editableGrades.find((g) => g.santriId === santriId)
     const daily = field === "dailyScore" ? numericVal : (gradeOverrides[santriId]?.dailyScore ?? currentGrade?.dailyScore ?? 0)
+    const task = field === "taskScore" ? numericVal : (gradeOverrides[santriId]?.taskScore ?? currentGrade?.taskScore ?? 0)
     const midterm = field === "midtermScore" ? numericVal : (gradeOverrides[santriId]?.midtermScore ?? currentGrade?.midtermScore ?? 0)
     const finalExam = field === "finalExamScore" ? numericVal : (gradeOverrides[santriId]?.finalExamScore ?? currentGrade?.finalExamScore ?? 0)
-    const calculatedNar = calculateNAR(daily, midterm, finalExam)
+    const attitude = field === "attitudeScore" ? numericVal : (gradeOverrides[santriId]?.attitudeScore ?? currentGrade?.attitudeScore ?? 0)
+    const calculatedNar = isCurrentSubjectDiniyah
+      ? calculateDiniyahNR(task, daily, midterm, finalExam, attitude)
+      : calculateNAR(daily, midterm, finalExam)
 
     const isManualFinal = field === "finalScore"
     const effectiveFinal = isManualFinal ? numericVal : calculatedNar
@@ -573,9 +605,11 @@ export default function RaporPage() {
         studentName: g.studentName,
         institution: g.institution || "SMPITA",
         dailyScore: typeof g.dailyScore === "number" && !isNaN(g.dailyScore) ? g.dailyScore : 0,
+        taskScore: typeof g.taskScore === "number" && !isNaN(g.taskScore) ? g.taskScore : 0,
         dailyAssessments: g.dailyAssessments,
         midtermScore: typeof g.midtermScore === "number" && !isNaN(g.midtermScore) ? g.midtermScore : 0,
         finalExamScore: typeof g.finalExamScore === "number" && !isNaN(g.finalExamScore) ? g.finalExamScore : 0,
+        attitudeScore: typeof g.attitudeScore === "number" && !isNaN(g.attitudeScore) ? g.attitudeScore : 0,
         finalScore: g.finalScore,
         predicate: g.predicate,
         competencyNarrative: g.competencyNarrative || "",
@@ -630,16 +664,28 @@ export default function RaporPage() {
     updatedRows: Array<{
       santriId: string
       dailyScore: number
+      avgPh: number
+      avgTasks: number
       dailyAssessments: DailyAssessments
     }>
   ) => {
     setGradeOverrides((prev) => {
       const next = { ...prev }
       for (const row of updatedRows) {
-        next[row.santriId] = {
-          ...next[row.santriId],
-          dailyScore: row.dailyScore,
-          dailyAssessments: row.dailyAssessments,
+        if (isCurrentSubjectDiniyah) {
+          next[row.santriId] = {
+            ...next[row.santriId],
+            ...(row.avgPh > 0 ? { dailyScore: row.avgPh } : {}),
+            ...(row.avgTasks > 0 ? { taskScore: row.avgTasks } : {}),
+            dailyAssessments: row.dailyAssessments,
+            isManualFinalScore: false,
+          }
+        } else {
+          next[row.santriId] = {
+            ...next[row.santriId],
+            dailyScore: row.dailyScore,
+            dailyAssessments: row.dailyAssessments,
+          }
         }
       }
       return next
@@ -683,8 +729,10 @@ export default function RaporPage() {
         studentName: g.studentName,
         institution: g.institution,
         dailyScore: newDaily,
+        taskScore: g.taskScore,
         midtermScore: newMidterm,
         finalExamScore: newFinal,
+        attitudeScore: g.attitudeScore,
         competencyNarrative: g.competencyNarrative,
       }
     })
@@ -879,8 +927,43 @@ export default function RaporPage() {
     }
     try {
       setIsExportingPdf(true)
+      await new Promise((resolve) => setTimeout(resolve, 60))
       const filename = `Rapor_${assessmentPeriod}_${reportType === "umum" ? "Umum" : "Diniyah"}_${selectedClass}_${cleanStudentName(singleReport.student.nama)}`
-      await exportSingleReportPdf(el, filename)
+      const filteredGrades = singleReport.grades
+        .filter((g) =>
+          reportType === "diniyah"
+            ? isDiniyahSubject(g.subjectCode, g.subjectName, (g as { category?: "umum" | "diniyah" }).category)
+            : isUmumSubject(g.subjectCode, g.subjectName, (g as { category?: "umum" | "diniyah" }).category)
+        )
+        .map((g) => {
+          const rawNarrative = g.competencyNarrative?.trim()
+          const narrative =
+            rawNarrative && rawNarrative !== "" && rawNarrative !== "-"
+              ? rawNarrative
+              : g.finalScore > 0
+                ? generateCompetencyNarrative(g.finalScore, getDefaultCpForSubject(g.subjectCode))
+                : "-"
+          return {
+            ...g,
+            competencyNarrative: narrative,
+          }
+        })
+      const reportData: ReportCardPdfData = {
+        type: reportType,
+        period: assessmentPeriod,
+        student: singleReport.student,
+        academicYear,
+        semester,
+        grades: filteredGrades,
+        homeroom: singleReport.homeroom,
+        homeroomTeacherName: singleReport.classSetting?.homeroomTeacherName,
+        homeroomTeacherNiy: singleReport.classSetting?.homeroomTeacherNiy,
+        reportDate: singleReport.classSetting?.reportDate,
+        principalName: singleReport.classSetting?.principalName,
+        principalNiy: singleReport.classSetting?.principalNiy,
+        showKop,
+      }
+      await exportSingleReportPdf(el, filename, reportData)
       toast.success(`Berhasil mengunduh PDF rapor ${cleanStudentName(singleReport.student.nama)}!`)
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Gagal mengunduh file PDF rapor")
@@ -896,6 +979,7 @@ export default function RaporPage() {
     }
     try {
       setIsExportingPdf(true)
+      await new Promise((resolve) => setTimeout(resolve, 60))
       const container = document.getElementById("batch-reports-render-container")
       if (!container) {
         toast.error("Wadah dokumen kelas tidak ditemukan")
@@ -905,11 +989,44 @@ export default function RaporPage() {
       const reports = classReports.map((cr, idx) => ({
         studentName: `${cr.student.nama}_${cr.student.nisn}`,
         element: childCards[idx] || (container as HTMLElement),
+        data: {
+          type: reportType,
+          period: assessmentPeriod,
+          student: cr.student,
+          academicYear,
+          semester,
+          grades: cr.grades
+            .filter((g) =>
+              reportType === "diniyah"
+                ? isDiniyahSubject(g.subjectCode, g.subjectName, (g as { category?: "umum" | "diniyah" }).category)
+                : isUmumSubject(g.subjectCode, g.subjectName, (g as { category?: "umum" | "diniyah" }).category)
+            )
+            .map((g) => {
+              const rawNarrative = g.competencyNarrative?.trim()
+              const narrative =
+                rawNarrative && rawNarrative !== "" && rawNarrative !== "-"
+                  ? rawNarrative
+                  : g.finalScore > 0
+                    ? generateCompetencyNarrative(g.finalScore, getDefaultCpForSubject(g.subjectCode))
+                    : "-"
+              return {
+                ...g,
+                competencyNarrative: narrative,
+              }
+            }),
+          homeroom: cr.homeroom,
+          homeroomTeacherName: cr.classSetting?.homeroomTeacherName,
+          homeroomTeacherNiy: cr.classSetting?.homeroomTeacherNiy,
+          reportDate: cr.classSetting?.reportDate,
+          principalName: cr.classSetting?.principalName,
+          principalNiy: cr.classSetting?.principalNiy,
+          showKop,
+        },
       }))
 
       const zipFilename = `Rapor_${assessmentPeriod}_${reportType === "umum" ? "Umum" : "Diniyah"}_Kelas_${selectedClass}_ZIP`
       await exportSeparatedReportsZip(reports, zipFilename, (current, total) => {
-        setExportProgress(`Mengemas PDF ${current}/${total} santri ke ZIP...`)
+        setExportProgress(`Mengemas PDF murni teks ${current}/${total} santri ke ZIP...`)
       })
       toast.success(`Berhasil mengunduh arsip ZIP seluruh rapor kelas ${selectedClass}!`)
     } catch (err: unknown) {
@@ -927,15 +1044,52 @@ export default function RaporPage() {
     }
     try {
       setIsExportingPdf(true)
+      await new Promise((resolve) => setTimeout(resolve, 60))
       const container = document.getElementById("batch-reports-render-container")
       if (!container) {
         toast.error("Wadah dokumen kelas tidak ditemukan")
         return
       }
       const childCards = Array.from(container.children) as HTMLElement[]
+      const reportsWithData = classReports.map((cr, idx) => ({
+        element: childCards[idx] || (container as HTMLElement),
+        data: {
+          type: reportType,
+          period: assessmentPeriod,
+          student: cr.student,
+          academicYear,
+          semester,
+          grades: cr.grades
+            .filter((g) =>
+              reportType === "diniyah"
+                ? isDiniyahSubject(g.subjectCode, g.subjectName, (g as { category?: "umum" | "diniyah" }).category)
+                : isUmumSubject(g.subjectCode, g.subjectName, (g as { category?: "umum" | "diniyah" }).category)
+            )
+            .map((g) => {
+              const rawNarrative = g.competencyNarrative?.trim()
+              const narrative =
+                rawNarrative && rawNarrative !== "" && rawNarrative !== "-"
+                  ? rawNarrative
+                  : g.finalScore > 0
+                    ? generateCompetencyNarrative(g.finalScore, getDefaultCpForSubject(g.subjectCode))
+                    : "-"
+              return {
+                ...g,
+                competencyNarrative: narrative,
+              }
+            }),
+          homeroom: cr.homeroom,
+          homeroomTeacherName: cr.classSetting?.homeroomTeacherName,
+          homeroomTeacherNiy: cr.classSetting?.homeroomTeacherNiy,
+          reportDate: cr.classSetting?.reportDate,
+          principalName: cr.classSetting?.principalName,
+          principalNiy: cr.classSetting?.principalNiy,
+          showKop,
+        },
+      }))
       const filename = `Rapor_${assessmentPeriod}_${reportType === "umum" ? "Umum" : "Diniyah"}_1Kelas_${selectedClass}_Lengkap`
-      await exportCombinedReportsPdf(childCards, filename, (current, total) => {
-        setExportProgress(`Menggabungkan PDF ${current}/${total} santri...`)
+      await exportCombinedReportsPdf(reportsWithData, filename, (current, total) => {
+        setExportProgress(`Menggabungkan PDF murni teks ${current}/${total} santri...`)
       })
       toast.success(`Berhasil mengunduh 1 PDF gabungan untuk kelas ${selectedClass}!`)
     } catch (err: unknown) {
@@ -1016,13 +1170,13 @@ export default function RaporPage() {
                   variant={subjectCategoryFilter === "umum" ? "default" : "ghost"}
                   onClick={() => {
                     setSubjectCategoryFilter("umum")
-                    if (isDiniyahSubject(selectedSubject)) {
-                      handleSubjectChange("PAI")
+                    if (isCurrentSubjectDiniyah) {
+                      handleSubjectChange(availableSubjectsList.umum[0]?.code ?? "PAI")
                     }
                   }}
                   className="h-6 text-xs px-2.5 rounded"
                 >
-                  Umum / Kurmer (10)
+                  Umum / Kurmer ({availableSubjectsList.umum.length})
                 </Button>
                 <Button
                   type="button"
@@ -1030,19 +1184,19 @@ export default function RaporPage() {
                   variant={subjectCategoryFilter === "diniyah" ? "default" : "ghost"}
                   onClick={() => {
                     setSubjectCategoryFilter("diniyah")
-                    if (!isDiniyahSubject(selectedSubject)) {
-                      handleSubjectChange("AQIDAH")
+                    if (!isCurrentSubjectDiniyah) {
+                      handleSubjectChange(availableSubjectsList.diniyah[0]?.code ?? "AQIDAH")
                     }
                   }}
                   className="h-6 text-xs px-2.5 rounded"
                 >
-                  Diniyah / Pesantren (6)
+                  Diniyah / Pesantren ({availableSubjectsList.diniyah.length})
                 </Button>
               </div>
             </div>
-            {isDiniyahSubject(selectedSubject) && (
+            {isCurrentSubjectDiniyah && (
               <Badge variant="outline" className="text-xs text-emerald-700 dark:text-emerald-400 border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/20">
-                Mata Pelajaran Diniyah (KKM: 70)
+                Mata Pelajaran Diniyah (KKM: {currentSubjectKkm})
               </Badge>
             )}
           </div>
@@ -1081,8 +1235,8 @@ export default function RaporPage() {
             <div>
               <label className="font-semibold block mb-1 text-muted-foreground flex items-center justify-between">
                 <span>Mata Pelajaran</span>
-                {isDiniyahSubject(selectedSubject) && (
-                  <span className="text-[10px] text-emerald-600 font-bold">KKM 70</span>
+                {isCurrentSubjectDiniyah && (
+                  <span className="text-[10px] text-emerald-600 font-bold">KKM {currentSubjectKkm}</span>
                 )}
               </label>
               <select
@@ -1209,7 +1363,7 @@ export default function RaporPage() {
                 <h3 className="font-semibold text-sm">
                   Lembar Nilai: {selectedSubject} ({selectedClass})
                 </h3>
-                {isDiniyahSubject(selectedSubject) ? (
+                {isCurrentSubjectDiniyah ? (
                   <Badge variant="outline" className="text-[10px] text-emerald-700 dark:text-emerald-300 border-emerald-500/40">
                     Diniyah (KKM: 70)
                   </Badge>
@@ -1220,7 +1374,9 @@ export default function RaporPage() {
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                Formula NAR: (2 x PH + STS + SAS) / 4. Nilai STS dan SAS dapat ditarik langsung dari sesi CBT.
+                {isCurrentSubjectDiniyah
+                  ? "Formula NR Diniyah: (2×NRTH + 2×NRUH + PTS + 2×PAS + 3×NRSKK) ÷ 10. Nilai PTS dan PAS dapat ditarik langsung dari sesi CBT."
+                  : "Formula NAR: (2 x PH + STS + SAS) / 4. Nilai STS dan SAS dapat ditarik langsung dari sesi CBT."}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -1295,26 +1451,80 @@ export default function RaporPage() {
                   <th className="p-2 w-10 text-center">No</th>
                   <th className="p-2 w-28">NISN</th>
                   <th className="p-2 min-w-40">Nama Santri</th>
-                  <th className="p-2 w-36 text-center bg-emerald-500/[0.04] border-x border-emerald-500/20">
-                    <div className="flex flex-col items-center justify-center gap-1">
-                      <button
-                        type="button"
-                        suppressHydrationWarning
-                        onClick={() => setIsDailyAssessmentsModalOpen(true)}
-                        className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-800 dark:bg-emerald-950/70 dark:hover:bg-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 transition-all cursor-pointer shadow-xs group active:scale-95"
-                        title="Klik untuk membuka Buku Nilai Harian (Input PH 1-4 & Tugas)"
-                      >
-                        <BookOpenIcon className="size-3.5 text-emerald-700 dark:text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
-                        <span className="font-bold text-xs tracking-tight">PH / Tugas</span>
-                      </button>
-                      <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 font-medium">
-                        Klik untuk rincian
-                      </span>
-                    </div>
-                  </th>
-                  <th className="p-2 w-20 text-center">STS (PTS)</th>
-                  <th className="p-2 w-20 text-center">SAS (PAS)</th>
-                  <th className="p-2 w-28 text-center">Nilai Akhir</th>
+                  {isCurrentSubjectDiniyah ? (
+                    <>
+                      <th className="p-2 w-24 text-center" title="Nilai Rata-rata Tugas Harian">
+                        <div className="flex flex-col items-center leading-tight">
+                          <span>NRTH</span>
+                          <span className="text-[10px] font-normal text-muted-foreground">Tgs Harian</span>
+                        </div>
+                      </th>
+                      <th className="p-2 w-32 text-center bg-emerald-500/[0.04] border-x border-emerald-500/20" title="Nilai Rata-rata Ulangan Harian">
+                        <div className="flex flex-col items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            suppressHydrationWarning
+                            onClick={() => setIsDailyAssessmentsModalOpen(true)}
+                            className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-800 dark:bg-emerald-950/70 dark:hover:bg-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 transition-all cursor-pointer shadow-xs group active:scale-95"
+                            title="Klik untuk membuka Buku Nilai Harian (Input PH 1-4 & Tugas)"
+                          >
+                            <BookOpenIcon className="size-3.5 text-emerald-700 dark:text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
+                            <span className="font-bold text-xs tracking-tight">NRUH</span>
+                          </button>
+                          <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 font-medium">
+                            Ulg Harian
+                          </span>
+                        </div>
+                      </th>
+                      <th className="p-2 w-20 text-center" title="Penilaian Tengah Semester">
+                        <div className="flex flex-col items-center leading-tight">
+                          <span>PTS</span>
+                          <span className="text-[10px] font-normal text-muted-foreground">Tgh Smstr</span>
+                        </div>
+                      </th>
+                      <th className="p-2 w-20 text-center" title="Penilaian Akhir Semester">
+                        <div className="flex flex-col items-center leading-tight">
+                          <span>PAS</span>
+                          <span className="text-[10px] font-normal text-muted-foreground">Akhir Smstr</span>
+                        </div>
+                      </th>
+                      <th className="p-2 w-24 text-center" title="Nilai Rata-rata Sikap/Akhlak">
+                        <div className="flex flex-col items-center leading-tight">
+                          <span>NRSKK</span>
+                          <span className="text-[10px] font-normal text-muted-foreground">Sikap/Akhlak</span>
+                        </div>
+                      </th>
+                      <th className="p-2 w-28 text-center" title="Nilai Raport">
+                        <div className="flex flex-col items-center leading-tight">
+                          <span>NR</span>
+                          <span className="text-[10px] font-normal text-muted-foreground">Nilai Raport</span>
+                        </div>
+                      </th>
+                    </>
+                  ) : (
+                    <>
+                      <th className="p-2 w-36 text-center bg-emerald-500/[0.04] border-x border-emerald-500/20">
+                        <div className="flex flex-col items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            suppressHydrationWarning
+                            onClick={() => setIsDailyAssessmentsModalOpen(true)}
+                            className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-800 dark:bg-emerald-950/70 dark:hover:bg-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 transition-all cursor-pointer shadow-xs group active:scale-95"
+                            title="Klik untuk membuka Buku Nilai Harian (Input PH 1-4 & Tugas)"
+                          >
+                            <BookOpenIcon className="size-3.5 text-emerald-700 dark:text-emerald-400 group-hover:scale-110 transition-transform shrink-0" />
+                            <span className="font-bold text-xs tracking-tight">PH / Tugas</span>
+                          </button>
+                          <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 font-medium">
+                            Klik untuk rincian
+                          </span>
+                        </div>
+                      </th>
+                      <th className="p-2 w-20 text-center">STS (PTS)</th>
+                      <th className="p-2 w-20 text-center">SAS (PAS)</th>
+                      <th className="p-2 w-28 text-center">Nilai Akhir</th>
+                    </>
+                  )}
                   <th className="p-2 w-16 text-center">Predikat</th>
                   <th className="p-2 min-w-80">Narasi Capaian Kompetensi</th>
                 </tr>
@@ -1322,7 +1532,7 @@ export default function RaporPage() {
               <tbody>
                 {editableGrades.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="p-8 text-center text-muted-foreground">
+                    <td colSpan={isCurrentSubjectDiniyah ? 11 : 9} className="p-8 text-center text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-2.5 max-w-md mx-auto">
                         <UsersIcon className="size-8 text-muted-foreground/60" />
                         <div className="space-y-1">
@@ -1351,6 +1561,19 @@ export default function RaporPage() {
                       <td className="p-2 text-center text-muted-foreground">{idx + 1}</td>
                       <td className="p-2 font-mono text-[11px]">{g.nisn}</td>
                       <td className="p-2 font-medium">{g.studentName}</td>
+                      {isCurrentSubjectDiniyah && (
+                        <td className="p-1.5 text-center">
+                          <Input
+                            type="number"
+                            min={0}
+                            max={100}
+                            aria-label={`NRTH Tugas Harian ${g.studentName}`}
+                            value={g.taskScore || ""}
+                            onChange={(e) => handleScoreChange(g.santriId, "taskScore", parseFloat(e.target.value))}
+                            className="h-7 text-center text-xs font-semibold p-1 w-16 mx-auto"
+                          />
+                        </td>
+                      )}
                       <td className="p-1.5 text-center bg-emerald-500/[0.02] border-x border-emerald-500/10">
                         <div className="flex items-center justify-center gap-1.5">
                           <Input
@@ -1397,6 +1620,19 @@ export default function RaporPage() {
                           className="h-7 text-center text-xs font-semibold p-1"
                         />
                       </td>
+                      {isCurrentSubjectDiniyah && (
+                        <td className="p-1.5 text-center">
+                          <Input
+                            type="number"
+                            min={0}
+                            max={100}
+                            aria-label={`NRSKK Sikap Akhlak ${g.studentName}`}
+                            value={g.attitudeScore || ""}
+                            onChange={(e) => handleScoreChange(g.santriId, "attitudeScore", parseFloat(e.target.value))}
+                            className="h-7 text-center text-xs font-semibold p-1 w-16 mx-auto"
+                          />
+                        </td>
+                      )}
                       <td className="p-1.5 text-center">
                         {isCurrentSubjectDiniyah ? (
                           <div className="flex items-center justify-center gap-1">
@@ -1415,7 +1651,7 @@ export default function RaporPage() {
                               title={
                                 g.isManualFinalScore
                                   ? `Nilai manual override (Kalkulasi rumus: ${g.calculatedNar}). Klik tombol reset di samping untuk kembali ke otomatis.`
-                                  : "Kalkulasi otomatis (2*PH + STS + SAS) / 4. Anda juga bisa mengetik langsung nilai manual."
+                                  : "Kalkulasi otomatis (2×NRTH + 2×NRUH + PTS + 2×PAS + 3×NRSKK) ÷ 10. Anda juga bisa mengetik langsung nilai manual."
                               }
                             />
                             {g.isManualFinalScore && (
@@ -2074,8 +2310,8 @@ export default function RaporPage() {
 
           {/* Pratinjau Lembar Cetak Rapor Ber-KOP SiPAKSa */}
           {singleReport ? (
-            <div className="border rounded-xl p-4 md:p-8 bg-muted/20">
-              <div id="single-report-card-view">
+            <div className="border rounded-xl p-4 md:p-8 bg-muted/20 overflow-x-auto">
+              <div id="single-report-card-view" suppressHydrationWarning className="min-w-[720px] md:min-w-0">
                 <ReportCardPrintView
                   type={reportType}
                   period={assessmentPeriod}
@@ -2103,6 +2339,7 @@ export default function RaporPage() {
           {classReports && classReports.length > 0 && (
             <div
               id="batch-reports-render-container"
+              suppressHydrationWarning
               className="fixed -left-[9999px] top-0 pointer-events-none opacity-0 w-[800px]"
               aria-hidden="true"
             >
@@ -2298,7 +2535,7 @@ export default function RaporPage() {
         }
         subjectCode={selectedSubject}
         className={selectedClass}
-        kkm={isDiniyahSubject(selectedSubject) ? 70 : 75}
+        kkm={currentSubjectKkm}
         students={editableGrades.map((g) => ({
           santriId: g.santriId,
           nisn: g.nisn,

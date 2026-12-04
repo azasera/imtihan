@@ -28,3 +28,9 @@ Rencana tahapan implementasi fitur berdasarkan dependensi teknis:
 8. **Penyelarasan Format Rapor Presisi 4 Varian PDF Resmi (`CHG-014`)**:
    - Menyelaraskan lembar cetak rapor A4 persis dengan 4 dokumen acuan PDF resmi: Kurmer PTS (1 hal), Kurmer PAS (2 hal terpisah proporsional dengan Kokurikuler di hal 1 dan Ekskul/Absensi/Catatan di hal 2), Diniyah PTS (1 hal dengan Target Hafalan Tengah Semester), dan Diniyah PAS (1 hal dengan Target Hafalan Semester).
    - Menjamin palet warna hex standar bebas fungsi CSS modern `oklch`/`lab` untuk rendering PDF mulus via `html2canvas-pro` tanpa galat peramban.
+9. **Standarisasi Baku Tipografi & Layout Kop ICT pada Dokumen Cetak (`CHG-016`)**:
+   - Menerapkan tabel standar baku ukuran font dan tata letak Kop ICT (15 pt Bold untuk Pondok Pesantren & Islamic Centre At-Tauhid, 12 pt Bold untuk Nama Unit Lembaga, 10 pt Regular untuk NPSN, 9 pt Italic untuk Alamat Lengkap).
+   - Menyelaraskan aturan teknis: posisi rata tengah, jarak antarbaris 1,0–1,15, warna tulisan hitam pekat (`#000000`), warna kertas putih (`#ffffff`), garis bawah ganda atau tebal 1–1,5 pt, dan jarak garis 3–5 mm dari alamat.
+10. **Pembaruan Teks Narasi Bawaan Kokurikuler dan Karakter Santri (`CHG-017`)**:
+    - Memperbarui teks bawaan (*default*) resmi penguatan karakter/kokurikuler pada rapor Kurikulum Merdeka menjadi rumusan islami pesantren: *"Alhamdulillah, ananda menunjukkan semangat beribadah, shalat berjamaah, muraja’ah, menghafal Al-Qur’an, serta menjaga adab kepada guru dan teman. Semoga Allah senantiasa membimbing ananda untuk istiqamah, mencintai Al-Qur’an, dan memberkahi setiap langkahnya."*.
+    - Menyelaraskan teks ini secara konsisten pada antarmuka pengisian wali kelas, tombol template default, serta fallback lembar cetak HTML dan rendering PDF vektor.

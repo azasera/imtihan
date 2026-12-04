@@ -22,6 +22,13 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
@@ -33,6 +40,7 @@ import {
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { RenameSubjectDialog } from "@/components/bank-soal/rename-subject-dialog"
+import { isDiniyahSubject } from "@/lib/rapor-utils"
 
 type SubjectWithUsage = Omit<Doc<"subjects">, "isActive"> & { isActive: boolean; bankCount: number }
 
@@ -70,6 +78,8 @@ export default function KelolaMataPelajaranPage() {
   const [name, setName] = React.useState("")
   const [code, setCode] = React.useState("")
   const [codeTouched, setCodeTouched] = React.useState(false)
+  const [category, setCategory] = React.useState<"umum" | "diniyah">("umum")
+  const [passingScore, setPassingScore] = React.useState("")
   const [description, setDescription] = React.useState("")
   const [isAdding, setIsAdding] = React.useState(false)
   const [pendingRow, setPendingRow] = React.useState<string | null>(null)
@@ -98,14 +108,27 @@ export default function KelolaMataPelajaranPage() {
       toast.error("Kode singkat mata pelajaran harus diisi, misalnya FIQIH atau B_ARAB.")
       return
     }
+    const parsedKkm = passingScore.trim() === "" ? undefined : Number(passingScore)
+    if (parsedKkm !== undefined && (!Number.isFinite(parsedKkm) || parsedKkm < 0 || parsedKkm > 100)) {
+      toast.error("KKM harus berupa angka antara 0 hingga 100.")
+      return
+    }
 
     try {
       setIsAdding(true)
-      await addSubject({ code, name: name.trim(), description: description.trim() })
-      toast.success("Mata pelajaran ditambahkan ke daftar bersama.")
+      await addSubject({
+        code,
+        name: name.trim(),
+        description: description.trim(),
+        category,
+        passingScore: parsedKkm,
+      })
+      toast.success("Mata pelajaran ditambahkan ke daftar bersama dan siap dipakai di Rapor.")
       setName("")
       setCode("")
       setCodeTouched(false)
+      setCategory("umum")
+      setPassingScore("")
       setDescription("")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Mata pelajaran gagal ditambahkan.")
@@ -118,13 +141,17 @@ export default function KelolaMataPelajaranPage() {
     subject: SubjectWithUsage,
     nextName: string,
     nextDescription: string,
-    nextCode?: string
+    nextCode?: string,
+    nextCategory?: "umum" | "diniyah",
+    nextPassingScore?: number
   ) {
     const res = await renameSubject({
       subjectId: subject._id,
       name: nextName,
       description: nextDescription,
       code: nextCode,
+      category: nextCategory,
+      passingScore: nextPassingScore,
     })
     if (res?.codeChanged) {
       toast.success(
@@ -220,7 +247,7 @@ export default function KelolaMataPelajaranPage() {
             </CardHeader>
             <CardContent>
               <form onSubmit={handleAddSubject} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="new-subject-name">Nama Mata Pelajaran *</Label>
                     <Input
@@ -241,6 +268,35 @@ export default function KelolaMataPelajaranPage() {
                         setCodeTouched(true)
                         setCode(e.target.value)
                       }}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="new-subject-category">Kategori Rapor</Label>
+                    <Select
+                      value={category}
+                      onValueChange={(val) => setCategory((val as "umum" | "diniyah") ?? "umum")}
+                    >
+                      <SelectTrigger id="new-subject-category" className="w-full">
+                        <SelectValue>
+                          {category === "diniyah" ? "Diniyah (Kepesantrenan)" : "Umum (Kurikulum Merdeka)"}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="umum">Umum (Kurikulum Merdeka)</SelectItem>
+                        <SelectItem value="diniyah">Diniyah (Kepesantrenan)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="new-subject-kkm">KKM (Opsional)</Label>
+                    <Input
+                      id="new-subject-kkm"
+                      type="number"
+                      min={0}
+                      max={100}
+                      placeholder={category === "diniyah" ? "70" : "75"}
+                      value={passingScore}
+                      onChange={(e) => setPassingScore(e.target.value)}
                     />
                   </div>
                 </div>
@@ -287,7 +343,8 @@ export default function KelolaMataPelajaranPage() {
                   <TableHeader className="bg-muted/40">
                     <TableRow>
                       <TableHead className="font-semibold">Nama</TableHead>
-                      <TableHead className="font-semibold w-32">Kode</TableHead>
+                      <TableHead className="font-semibold w-28">Kode</TableHead>
+                      <TableHead className="font-semibold w-28">Kategori</TableHead>
                       <TableHead className="font-semibold">Deskripsi</TableHead>
                       <TableHead className="font-semibold w-28">Paket</TableHead>
                       <TableHead className="font-semibold w-24">Status</TableHead>
@@ -314,6 +371,11 @@ export default function KelolaMataPelajaranPage() {
                           <TableCell className="font-mono text-[11px] text-muted-foreground">
                             {subject.code}
                           </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-[11px] font-medium px-2 py-0.5">
+                              {isDiniyahSubject(subject.code, subject.name, subject.category) ? "Diniyah" : "Umum"}
+                            </Badge>
+                          </TableCell>
                           <TableCell className="text-[11px] text-muted-foreground max-w-xs">
                             {subject.description || "—"}
                           </TableCell>
@@ -327,17 +389,26 @@ export default function KelolaMataPelajaranPage() {
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1">
                               <RenameSubjectDialog
-                                subject={{
-                                  id: subject._id,
-                                  code: subject.code,
-                                  name: subject.name,
-                                  description: subject.description,
-                                  bankCount: subject.bankCount,
-                                  isActive: subject.isActive,
-                                }}
-                                onRename={(nextName, nextDescription, nextCode) =>
-                                  handleRename(subject, nextName, nextDescription, nextCode)
-                                }
+                                  subject={{
+                                    id: subject._id,
+                                    code: subject.code,
+                                    name: subject.name,
+                                    description: subject.description,
+                                    category: subject.category,
+                                    passingScore: subject.passingScore,
+                                    bankCount: subject.bankCount,
+                                    isActive: subject.isActive,
+                                  }}
+                                  onRename={(nextName, nextDescription, nextCode, nextCategory, nextPassingScore) =>
+                                    handleRename(
+                                      subject,
+                                      nextName,
+                                      nextDescription,
+                                      nextCode,
+                                      nextCategory,
+                                      nextPassingScore
+                                    )
+                                  }
                               />
                               <Button
                                 variant="outline"
@@ -410,11 +481,20 @@ export default function KelolaMataPelajaranPage() {
                               code: subject.code,
                               name: subject.name,
                               description: subject.description,
+                              category: subject.category,
+                              passingScore: subject.passingScore,
                               bankCount: subject.bankCount,
                               isActive: subject.isActive,
                             }}
-                            onRename={(nextName, nextDescription, nextCode) =>
-                              handleRename(subject, nextName, nextDescription, nextCode)
+                            onRename={(nextName, nextDescription, nextCode, nextCategory, nextPassingScore) =>
+                              handleRename(
+                                subject,
+                                nextName,
+                                nextDescription,
+                                nextCode,
+                                nextCategory,
+                                nextPassingScore
+                              )
                             }
                           />
                           <Button

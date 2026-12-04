@@ -10,7 +10,7 @@ Paket perencanaan produk E-Imtihan At-Tauhid yang dibuat dengan Planora Product 
 
 ## Status
 
-Versi 0.9 — Penyelarasan format cetak rapor presisi mengadopsi 4 berkas rujukan PDF resmi At-Tauhid (`CHG-014`): Kurmer PTS (1 hal), Kurmer PAS (2 hal proporsional dengan Kokurikuler di hal 1 dan Ekskul/Absensi/Catatan Walas di hal 2), Diniyah PTS (1 hal dengan Target Hafalan Tengah Semester 1), dan Diniyah PAS (1 hal dengan Target Hafalan Semester 1/2), disertai perbaikan rendering PDF via `html2canvas-pro` berbasis palet warna hex standar dan kemampuan unduh batch/single PDF & ZIP. Versi 0.6 mengadopsi pola CBT pembanding (`CHG-005` s.d `CHG-010`). Modul E-Rapor CBT dan KOP SiPAKSa (`CHG-012`, `CHG-013`) telah beroperasi penuh.
+Versi 0.11 — Pembaruan teks narasi bawaan resmi penguatan karakter/kokurikuler pada rapor Kurikulum Merdeka (`CHG-017`) menjadi rumusan islami pesantren: *"Alhamdulillah, ananda menunjukkan semangat beribadah, shalat berjamaah, muraja’ah, menghafal Al-Qur’an, serta menjaga adab kepada guru dan teman. Semoga Allah senantiasa membimbing ananda untuk istiqamah, mencintai Al-Qur’an, dan memberkahi setiap langkahnya."*. Versi 0.10 mencakup standarisasi baku ukuran font dan tata letak KOP ICT pada dokumen cetak rapor dan kedinasan (`CHG-016`).
 
 ## Perintah agent
 

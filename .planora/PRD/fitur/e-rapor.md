@@ -4,7 +4,7 @@
 
 Modul E-Rapor adalah sistem pelaporan hasil belajar santri terpadu untuk lingkungan Pondok Pesantren At-Tauhid (mencakup jenjang SMPITA, SMAITA, dan MTA). Modul ini mengintegrasikan capaian evaluasi Computer-Based Assessment (CBT) yang sudah berjalan di App Imtihan (Penilaian Harian/PH, Sumatif Tengah Semester/STS/PTS, dan Sumatif Akhir Semester/SAS/PAS) langsung ke dalam lembar rekapitulasi nilai akhir rapor, penyusunan narasi capaian kompetensi otomatis, buku leger nilai kelas, hingga penerbitan lembar rapor digital dan fisik siap cetak.
 
-KOP Rapor mengadopsi format baku KOP Rapor SiPAKSa yang secara dinamis menyesuaikan data lembaga santri di bawah naungan **Yayasan At-Tauhid Al Islamy Bangka Belitung**.
+KOP Rapor mengadopsi standar baku KOP ICT resmi Pondok Pesantren Islamic Centre At-Tauhid yang secara dinamis menyesuaikan data lembaga santri (SDITA, SMPITA, SMAITA, MTA).
 
 ## Latar Belakang & Masalah
 
@@ -20,7 +20,7 @@ Sebelumnya, pengolahan rapor kurikulum merdeka dan rapor diniyah mengandalkan le
 2. **Dua Pilar Rapor Terpadu**:
    - **Rapor Umum (Kurikulum Merdeka)**: Nilai mata pelajaran nasional, Capaian Pembelajaran (CP/TP), Dimensi Profil Pelajar Pancasila (P5/Kokurikuler), Ekstrakurikuler, Absensi, dan Catatan Wali Kelas.
    - **Rapor Diniyah & Tahfidz**: Mata pelajaran diniyah kepesantrenan (Aqidah, Adab & Akhlak, Fiqih, Bahasa Arab, Nahwu, Shiroh), laporan target & capaian hafalan Hadits Arba'in, serta kemajuan Tahfidz Al-Qur'an.
-3. **KOP Rapor Otomatis Sesuai Lembaga SiPAKSa**: Menampilkan KOP resmi lembaga (SMPITA, SMAITA, atau MTA) secara otomatis berdasarkan data jenjang santri yang tersinkronisasi dari SiPAKSa.
+3. **KOP Rapor Otomatis Sesuai Standar Baku KOP ICT**: Menampilkan KOP resmi lembaga (SDITA, SMPITA, SMAITA, atau MTA) secara otomatis berdasarkan data jenjang santri, dengan aturan baku ukuran font dan tata letak resmi KOP ICT.
 4. **Penyusunan Narasi Capaian Otomatis**: Menghasilkan deskripsi capaian kompetensi santri secara cerdas berdasarkan rentang skor nilai dan rujukan capaian pembelajaran.
 5. **Leger Nilai Kelas & Cetak Standar A4**: Menyediakan tabel rekapitulasi satu kelas utuh (bisa diekspor ke Excel) dan cetak lembar rapor per santri siap tanda tangan (Wali Kelas, Kepala Sekolah, dan Orang Tua/Wali).
 
@@ -34,14 +34,21 @@ Sebelumnya, pengolahan rapor kurikulum merdeka dan rapor diniyah mengandalkan le
 ## Kebutuhan Fungsional
 
 - `RAPOR-FR-001` — **Konfigurasi Periode & Identitas Rapor**: Sistem harus menyediakan pengaturan periode akademik aktif yang mencakup tahun ajaran (misal `2026/2027`), semester (Ganjil/1 atau Genap/2), tempat & tanggal pembagian rapor (misal `Pangkalpinang, 09 Oktober 2026`), nama dan NIY Kepala Sekolah per lembaga, serta penugasan Wali Kelas per rombel.
-- `RAPOR-FR-002` — **KOP Rapor Dinamis Berbasis Lembaga SiPAKSa**: Sistem harus menerapkan format KOP resmi SiPAKSa pada setiap lembar cetak rapor yang secara otomatis menyesuaikan lembaga santri:
-  - Header Induk: `YAYASAN AT-TAUHID AL ISLAMY BANGKA BELITUNG`
-  - Nama Lembaga Resmi:
-    - Jenjang SMPITA: `SMP ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID` (NPSN & Izin Operasional resmi).
-    - Jenjang SMAITA: `SMA ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID`.
-    - Jenjang MTA: `MANZHUMAH TAKHOSHUSH AL-QUR'AN AT-TAUHID`.
-  - Alamat Lengkap: `Jl. Gerunggang Dalam Kel. Air Kepala Tujuh Kec. Gerunggang, Kota Pangkalpinang, Provinsi Kepulauan Bangka Belitung`.
-  - Logo Resmi Yayasan/Lembaga pada sisi kiri kop dan garis ganda pemisah kop standar dokumen kedinasan.
+- `RAPOR-FR-002` — **KOP Rapor Dinamis dan Standar Baku Tipografi KOP ICT**: Sistem harus menerapkan format KOP resmi SiPAKSa / KOP ICT pada setiap lembar cetak rapor yang secara otomatis menyesuaikan lembaga santri (SDITA, SMPITA, SMAITA, MTA) dengan aturan baku tipografi dan tata letak resmi:
+  - **Urutan dan Hirarki Teks KOP**:
+    1. Baris 1: `PONDOK PESANTREN` (Ukuran 15 pt, Format Bold)
+    2. Baris 2: `ISLAMIC CENTRE AT-TAUHID BANGKA BELITUNG` (Ukuran 15 pt, Format Bold)
+    3. Baris 3: Nama Unit Lembaga Resmi (`SD ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID` / `SMP ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID` / `SMA ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID` / `MANZHUMAH TAKHOSHUSH AL-QUR'AN AT-TAUHID`) (Ukuran 12 pt, Format Bold)
+    4. Baris 4: NPSN khusus unit sekolah (misal SMPITA: `NPSN: 69988220`) (Ukuran 10 pt, Format Regular)
+    5. Baris 5: Alamat Lengkap (`Jl. Gerunggang dalam RT 08 RW 03, Kel. Air Kepala Tujuh, Kec. Gerunggang Kota Pangkalpinang - Provinsi Kepulauan Bangka Belitung`) (Ukuran 9 pt, Format Italic)
+  - **Ketentuan Teknis Tata Letak**:
+    - Posisi tulisan: Rata tengah (*center aligned*).
+    - Jarak antarbaris (*line-height*): 1,0–1,15.
+    - Warna tulisan: Hitam pekat (`#000000`).
+    - Warna kertas: Putih bersih (`#ffffff`).
+    - Logo KOP: Sisi kiri Logo Pesantren Islamic Centre At-Tauhid (`ikon-ict.png`), sisi kanan Logo Unit Lembaga resmi masing-masing (`logo-smpita.png`, `logo-smaita.png`, `logo-mta.png`).
+    - Garis bawah KOP: Garis ganda atau satu garis tebal resmi dengan ketebalan 1–1,5 pt.
+    - Jarak garis pembatas dari alamat: 3–5 mm.
 - `RAPOR-FR-003` — **Katalog Capaian Pembelajaran (CP/TP)**: Sistem harus memungkinkan pengajar mendefinisikan Capaian Pembelajaran per mata pelajaran dan per semester untuk dua kelompok kurikulum:
   - Mupel Umum: PAI, Pendidikan Pancasila, Bahasa Indonesia, Matematika, IPA, IPS, Bahasa Inggris, PJOK, Informatika, Prakarya.
   - Mupel Diniyah: Aqidah, Adab & Akhlak, Fiqih, Bahasa Arab, Nahwu, Shiroh.
@@ -53,14 +60,14 @@ Sebelumnya, pengolahan rapor kurikulum merdeka dan rapor diniyah mengandalkan le
   - Nilai $64.5 - 74.4$: `"Cukup dalam [deskripsi CP/TP]"`
   - Nilai $< 64.5$: `"Perlu ditingkatkan dalam [deskripsi CP/TP]"`
   Pengajar tetap memiliki opsi untuk menyesuaikan kalimat narasi secara manual bila ada catatan khusus.
-- `RAPOR-FR-007` — **Pengisian Asesmen Karakter & Dimensi P5**: Sistem harus menyediakan lembar pengisian penilaian 6 Dimensi Profil Pelajar Pancasila bagi wali kelas:
+- `RAPOR-FR-007` — **Pengisian Asesmen Karakter & Dimensi P5 / Kokurikuler**: Sistem harus menyediakan lembar pengisian penilaian 6 Dimensi Profil Pelajar Pancasila dan deskripsi narasi baku Kokurikuler bagi wali kelas:
   1. Beriman, bertakwa kepada Tuhan YME, dan berakhlak mulia
   2. Berkebinekaan global
   3. Bergotong-royong
   4. Mandiri
   5. Bernalar kritis
   6. Kreatif
-  Lengkap dengan pilihan predikat (Mulai Berkembang, Berkembang Sesuai Harapan, Sangat Berkembang) dan deskripsi capaian otomatis.
+  Lengkap dengan pilihan predikat (Mulai Berkembang, Berkembang Sesuai Harapan, Sangat Berkembang) dan teks narasi baku resmi Kokurikuler/Karakter santri bernuansa islami pesantren: *"Alhamdulillah, ananda menunjukkan semangat beribadah, shalat berjamaah, muraja’ah, menghafal Al-Qur’an, serta menjaga adab kepada guru dan teman. Semoga Allah senantiasa membimbing ananda untuk istiqamah, mencintai Al-Qur’an, dan memberkahi setiap langkahnya."*.
 - `RAPOR-FR-008` — **Asesmen Tahfidz & Hadits Arba'in**: Sistem harus menyediakan lembar pencatatan khusus santri untuk capaian hafalan Hadits Arba'in (target semester vs realisasi hafalan santri) dan capaian Tahfidz Al-Qur'an pada Rapor Diniyah.
 - `RAPOR-FR-009` — **Absensi, Ekstrakurikuler, Catatan Wali Kelas, dan Kenaikan Kelas**:
   - Rekap absensi semester: Sakit (hari), Izin (hari), Tanpa Keterangan/Alpa (hari).
@@ -80,7 +87,7 @@ Sebelumnya, pengolahan rapor kurikulum merdeka dan rapor diniyah mengandalkan le
 
 ## Kriteria Penerimaan
 
-- `RAPOR-AC-001` — KOP Rapor pada lembar cetak santri SMPITA menampilkan nama `SMP ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID`, santri SMAITA menampilkan `SMA ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID`, dan santri MTA menampilkan `MANZHUMAH TAKHOSHUSH AL-QUR'AN AT-TAUHID` di bawah header `YAYASAN AT-TAUHID AL ISLAMY BANGKA BELITUNG`.
+- `RAPOR-AC-001` — KOP Rapor mematuhi standar baku tipografi KOP ICT: baris 1 `PONDOK PESANTREN` (15 pt Bold), baris 2 `ISLAMIC CENTRE AT-TAUHID BANGKA BELITUNG` (15 pt Bold), baris 3 nama unit lembaga (`SMP ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID`, `SMA ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID`, `MANZHUMAH TAKHOSHUSH AL-QUR'AN AT-TAUHID`, atau `SD ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID`) (12 pt Bold), baris 4 NPSN khusus sekolah (10 pt Regular), baris 5 alamat lengkap (9 pt Italic), posisi teks rata tengah, jarak antarbaris 1,0–1,15, warna tulisan hitam di atas kertas putih, serta garis bawah ganda atau tebal 1–1,5 pt berjarak 3–5 mm dari alamat.
 - `RAPOR-AC-002` — Saat guru mapel mengklik *"Tarik Nilai dari CBT"*, sistem memetakan skor santri dari sesi ujian yang dipilih ke kolom nilai rapor santri yang bersangkutan dalam waktu kurang dari 2 detik untuk 40 santri per kelas.
 - `RAPOR-AC-003` — Nilai Akhir Rapor dan Predikat otomatis terhitung saat nilai PH, STS, atau SAS diisi atau diubah, dengan pembulatan 2 desimal.
 - `RAPOR-AC-004` — Deskripsi capaian kompetensi terisi otomatis mengikuti aturan rentang nilai tanpa menghasilkan teks kosong atau karakter error.
@@ -89,6 +96,7 @@ Sebelumnya, pengolahan rapor kurikulum merdeka dan rapor diniyah mengandalkan le
 - `RAPOR-AC-007` — Lembar cetak rapor A4 memisahkan halaman secara proporsional (*page-break-inside: avoid* pada tabel nilai) sehingga tanda tangan kepala sekolah dan wali kelas tidak terpotong di tepi kertas.
 - `RAPOR-AC-008` — Pengajar hanya dapat mengedit nilai mata pelajaran yang diampunya, sedangkan wali kelas dapat melengkapi data kepribadian, ekskul, dan mencetak seluruh rapor kelasnya.
 - `RAPOR-AC-009` — Ekspor Leger Nilai menghasilkan file `.xlsx` yang memuat nama santri, NISN, nilai seluruh mapel, total nilai, rerata, dan predikat yang sesuai dengan data di layar.
+- `RAPOR-AC-010` — Teks bawaan untuk catatan Kokurikuler/Karakter santri pada lembar cetak rapor PAS dan antarmuka pengisian wali kelas memuat narasi islami resmi: *"Alhamdulillah, ananda menunjukkan semangat beribadah, shalat berjamaah, muraja’ah, menghafal Al-Qur’an, serta menjaga adab kepada guru dan teman. Semoga Allah senantiasa membimbing ananda untuk istiqamah, mencintai Al-Qur’an, dan memberkahi setiap langkahnya."*.
 
 ## Batasan & Pengecualian (Out of Scope)
 

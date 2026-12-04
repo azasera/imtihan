@@ -5,6 +5,7 @@ const {
   getInstitutionHeader,
   getInstitutionLogos,
   calculateNAR,
+  calculateDiniyahNR,
   getGradePredicate,
   generateCompetencyNarrative,
   isDiniyahSubject,
@@ -47,6 +48,9 @@ describe("Utilitas E-Rapor At-Tauhid", () => {
     const mta = getInstitutionHeader("MTA")
     assert.equal(mta.institutionName, "MANZHUMAH TAKHOSHUSH AL-QUR'AN AT-TAUHID")
 
+    const sdita = getInstitutionHeader("SDITA")
+    assert.equal(sdita.institutionName, "SD ISLAM TAHFIDZ AL-QUR'AN AT-TAUHID")
+
     // fallback aman untuk input tak dikenal
     const fallback = getInstitutionHeader("UNKNOWN")
     assert.equal(fallback.foundation, "YAYASAN AT-TAUHID AL ISLAMY BANGKA BELITUNG")
@@ -64,6 +68,24 @@ describe("Utilitas E-Rapor At-Tauhid", () => {
 
     // Kasus nol
     assert.equal(calculateNAR(0, 0, 0), 0)
+  })
+
+  it("menghitung Nilai Raport (NR) Rapor Diniyah dengan formula (2*NRTH + 2*NRUH + PTS + 2*PAS + 3*NRSKK) / 10", () => {
+    // NRTH=80, NRUH=85, PTS=75, PAS=90, NRSKK=90
+    // (160 + 170 + 75 + 180 + 270) / 10 = 855 / 10 = 85.5
+    assert.equal(calculateDiniyahNR(80, 85, 75, 90, 90), 85.5)
+
+    // Nilai sama semua -> hasil sama
+    assert.equal(calculateDiniyahNR(80, 80, 80, 80, 80), 80)
+
+    // Pembulatan 2 desimal
+    // NRTH=77, NRUH=81, PTS=73, PAS=84, NRSKK=88
+    // (154 + 162 + 73 + 168 + 264) / 10 = 821 / 10 = 82.1
+    assert.equal(calculateDiniyahNR(77, 81, 73, 84, 88), 82.1)
+
+    // Kasus nol dan maks 100
+    assert.equal(calculateDiniyahNR(0, 0, 0, 0, 0), 0)
+    assert.equal(calculateDiniyahNR(100, 100, 100, 100, 100), 100)
   })
 
   it("menentukan predikat nilai rapor secara akurat sesuai ambang batas", () => {
@@ -140,6 +162,12 @@ describe("Utilitas E-Rapor At-Tauhid", () => {
 
     assert.equal(isUmumSubject("FIQIH"), false)
     assert.equal(isUmumSubject("AQIDAH"), false)
+
+    // Kategori eksplisit dari database memprioritaskan klasifikasi daripada kata kunci
+    assert.equal(isDiniyahSubject("MUHADATSAH", "Muhadatsah", "diniyah"), true)
+    assert.equal(isUmumSubject("MUHADATSAH", "Muhadatsah", "diniyah"), false)
+    assert.equal(isDiniyahSubject("FIQIH_LOKAL", "Fiqih Lokal", "umum"), false)
+    assert.equal(isUmumSubject("FIQIH_LOKAL", "Fiqih Lokal", "umum"), true)
   })
 
   it("memuat 16 mata pelajaran resmi sesuai file excel rapor (10 umum, 6 diniyah)", () => {

@@ -19,7 +19,15 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { isDiniyahSubject } from "@/lib/rapor-utils"
 
 interface RenameSubjectDialogProps {
   subject: {
@@ -27,21 +35,35 @@ interface RenameSubjectDialogProps {
     code: string
     name: string
     description?: string
+    category?: "umum" | "diniyah"
+    passingScore?: number
     bankCount?: number
     isActive?: boolean
   }
-  onRename: (name: string, description: string, code?: string) => Promise<void>
+  onRename: (
+    name: string,
+    description: string,
+    code?: string,
+    category?: "umum" | "diniyah",
+    passingScore?: number
+  ) => Promise<void>
 }
 
 /**
  * Sunting mata pelajaran.
- * Mengizinkan pengubahan nama, deskripsi, dan kode singkat.
+ * Mengizinkan pengubahan nama, deskripsi, kategori rapor, KKM, dan kode singkat.
  * Bila kode diubah, pembaruan beruntun diterapkan ke paket-paket terkait.
  */
 export function RenameSubjectDialog({ subject, onRename }: RenameSubjectDialogProps) {
+  const inferredCategory: "umum" | "diniyah" =
+    subject.category ?? (isDiniyahSubject(subject.code, subject.name) ? "diniyah" : "umum")
   const [open, setOpen] = React.useState(false)
   const [name, setName] = React.useState(subject.name)
   const [code, setCode] = React.useState(subject.code)
+  const [category, setCategory] = React.useState<"umum" | "diniyah">(inferredCategory)
+  const [passingScore, setPassingScore] = React.useState(
+    subject.passingScore !== undefined ? String(subject.passingScore) : ""
+  )
   const [description, setDescription] = React.useState(subject.description ?? "")
   const [isSaving, setIsSaving] = React.useState(false)
 
@@ -50,6 +72,8 @@ export function RenameSubjectDialog({ subject, onRename }: RenameSubjectDialogPr
     if (nextOpen) {
       setName(subject.name)
       setCode(subject.code)
+      setCategory(subject.category ?? (isDiniyahSubject(subject.code, subject.name) ? "diniyah" : "umum"))
+      setPassingScore(subject.passingScore !== undefined ? String(subject.passingScore) : "")
       setDescription(subject.description ?? "")
     }
   }
@@ -58,6 +82,7 @@ export function RenameSubjectDialog({ subject, onRename }: RenameSubjectDialogPr
     e.preventDefault()
     const trimmedName = name.trim()
     const normalizedCode = normalizeSubjectCode(code)
+    const parsedKkm = passingScore.trim() === "" ? undefined : Number(passingScore)
 
     if (!trimmedName) {
       toast.error("Nama mata pelajaran harus diisi.")
@@ -67,10 +92,14 @@ export function RenameSubjectDialog({ subject, onRename }: RenameSubjectDialogPr
       toast.error("Kode singkat mata pelajaran harus diisi, misalnya FIQIH atau B_ARAB.")
       return
     }
+    if (parsedKkm !== undefined && (!Number.isFinite(parsedKkm) || parsedKkm < 0 || parsedKkm > 100)) {
+      toast.error("KKM harus berupa angka antara 0 hingga 100.")
+      return
+    }
 
     try {
       setIsSaving(true)
-      await onRename(trimmedName, description.trim(), normalizedCode)
+      await onRename(trimmedName, description.trim(), normalizedCode, category, parsedKkm)
       setOpen(false)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Perubahan mata pelajaran gagal disimpan.")
@@ -136,6 +165,38 @@ export function RenameSubjectDialog({ subject, onRename }: RenameSubjectDialogPr
                 ? `Mengubah kode otomatis memperbarui referensi pada ${bankCount} paket bank soal terkait.`
                 : "Kode singkat huruf besar unik sebagai pengenal paket."}
             </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor={`edit-subject-category-${subject.id}`}>Kategori Rapor</Label>
+              <Select
+                value={category}
+                onValueChange={(val) => setCategory((val as "umum" | "diniyah") ?? "umum")}
+              >
+                <SelectTrigger id={`edit-subject-category-${subject.id}`} className="w-full">
+                  <SelectValue>
+                    {category === "diniyah" ? "Diniyah (Kepesantrenan)" : "Umum (Kurikulum Merdeka)"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="umum">Umum (Kurikulum Merdeka)</SelectItem>
+                  <SelectItem value="diniyah">Diniyah (Kepesantrenan)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`edit-subject-kkm-${subject.id}`}>KKM (Opsional)</Label>
+              <Input
+                id={`edit-subject-kkm-${subject.id}`}
+                type="number"
+                min={0}
+                max={100}
+                value={passingScore}
+                onChange={(e) => setPassingScore(e.target.value)}
+                placeholder={category === "diniyah" ? "70" : "75"}
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5">

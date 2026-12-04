@@ -341,6 +341,28 @@ Dokumen ini adalah ledger hidup untuk pelaksanaan bertahap. Perbarui pada saat p
   - Validasi: Kolom Nilai Akhir pada lembar nilai rapor (`rapor/page.tsx`) dapat diisi manual secara fleksibel tanpa menghilangkan formula bawaan `(2*PH + STS + SAS)/4`; penanda visual oranye dan tombol reset (*RotateCcwIcon*) muncul saat manual override aktif untuk mengembalikan nilai ke kalkulasi rumus otomatis; mutasi `saveSubjectGrades` di Convex menghormati `finalScore` manual; predikat (A-D) dan narasi capaian sinkron secara reaktif; subteks kurikulum pada lembar cetak Rapor Diniyah dan Umum dibersihkan.
   - Bukti: Terpasang di `apps/app/(main)/rapor/page.tsx`, `apps/convex/rapor/public/mutations.ts`, dan `apps/components/rapor/ReportCardPrintView.tsx`. Pengujian unit 532/532 lulus 100% (termasuk 5 tes baru di `tests/rapor-manual-final-score.test.ts`), `npm --prefix apps run typecheck` 0 error, dan pemindaian kebocoran kode spesifikasi teknis 0 kebocoran. Spesifikasi tercatat di `specs/feat-input-manual-nilai-akhir-rapor.md` dan E2E handoff di `specs/e2e/input-manual-nilai-akhir-rapor.md`.
 
+- [x] `CHG-016` — Standarisasi Baku Tipografi, Hirarki, dan Tata Letak Kop ICT pada Rapor dan Dokumen Cetak Resmi
+  - Status: `done`
+  - Workflow: `feature`
+  - Skill pendukung: `ui-design`, `ui-review`
+  - Fase: `phase-07`
+  - Requirements: `RAPOR-FR-002`, `RAPOR-AC-001`
+  - Pengalaman: `UI/screens/e-rapor-dan-cetak.md`, `PRD/fitur/e-rapor.md`
+  - Dependensi: `CHG-012`, `CHG-014`, `CHG-015`
+  - Validasi: Seluruh lembar cetak rapor dan komponen Kop Rapor (`RaporLetterhead.tsx` dan `ReportCardPrintView.tsx`) mematuhi standar baku KOP ICT: baris 1 `PONDOK PESANTREN` 15 pt Bold, baris 2 `ISLAMIC CENTRE AT-TAUHID BANGKA BELITUNG` 15 pt Bold, baris 3 nama unit 12 pt Bold, baris 4 NPSN 10 pt Regular, baris 5 alamat lengkap 9 pt Italic; posisi teks rata tengah; line-height 1,15 (rentang 1,0–1,15); warna tulisan hitam pekat `#000000` di atas kertas putih `#ffffff`; garis bawah KOP 1,5 pt dengan jarak 4 mm (rentang 3–5 mm) dari baris alamat; seluruh unit tests dan typecheck lulus 100%.
+  - Bukti: Terpasang di `apps/components/rapor/RaporLetterhead.tsx` dan `apps/lib/rapor-utils.ts` (dukungan SDITA, SMPITA, SMAITA, MTA). Pengujian unit 596/596 lulus 100% (termasuk tes baku KOP ICT di `tests/rapor-components.test.ts` dan pengujian unit SDITA di `tests/rapor-utils.test.ts`), `npm --prefix apps run typecheck` 0 error, dan pemindaian kebocoran kode spesifikasi teknis 0 kebocoran. Spesifikasi teknis tercatat di `specs/feat-standarisasi-baku-kop-ict.md` dan E2E handoff di `specs/e2e/standar-baku-kop-ict.md`.
+
+- [x] `CHG-017` — Pembaruan Teks Narasi Bawaan Kokurikuler dan Karakter Santri pada E-Rapor
+  - Status: `done`
+  - Workflow: `feature`
+  - Skill pendukung: `ui-design`, `ui-review`
+  - Fase: `phase-07`
+  - Requirements: `RAPOR-FR-007`, `RAPOR-AC-010`
+  - Pengalaman: `UI/screens/e-rapor-dan-cetak.md`, `PRD/fitur/e-rapor.md`
+  - Dependensi: `CHG-012`, `CHG-014`, `CHG-016`
+  - Validasi: Teks bawaan (*default*) resmi pada kotak Kokurikuler / Penguatan Karakter Profil Pelajar Pancasila di lembar rapor PAS Kurikulum Merdeka (baik pada formulir input wali kelas di `rapor/page.tsx`, fallback cetak HTML `ReportCardPrintView.tsx`, maupun rendering vektor PDF `rapor-pdf.ts`) menggunakan rumusan islami resmi pesantren: *"Alhamdulillah, ananda menunjukkan semangat beribadah, shalat berjamaah, muraja’ah, menghafal Al-Qur’an, serta menjaga adab kepada guru dan teman. Semoga Allah senantiasa membimbing ananda untuk istiqamah, mencintai Al-Qur’an, dan memberkahi setiap langkahnya."*. Tombol "Gunakan Teks Default" pada tab wali kelas dan pratinjau cetak memuat teks baru ini secara konsisten. Seluruh pengujian unit terkait kokurikuler lulus 100%.
+  - Bukti: Terpasang di `apps/components/rapor/ReportCardPrintView.tsx` (`DEFAULT_KOKURIKULER_NOTE`), `apps/app/(main)/rapor/page.tsx` (state & tombol reset), dan `apps/lib/rapor-pdf.ts`. Seluruh pengujian unit 598/598 lulus 100% (termasuk verifikasi narasi baru di `tests/rapor-kokurikuler.test.ts`), `npm --prefix apps run typecheck` 0 error, dan pemindaian kebocoran kode spesifikasi teknis 0 kebocoran. Spesifikasi teknis terdokumentasi di `specs/feat-pembaruan-teks-default-kokurikuler-rapor.md`.
+
 ## Blocker aktif
 
 Menunggu keputusan produk: penautan sesi ujian ke satu jenjang dan kelas santri. Tanpa tautan itu, status "belum mulai" pada layar monitoring tidak dapat dihitung dan hanya santri yang sudah masuk yang dapat ditampilkan (lihat `PRD/asumsi-dan-pertanyaan.md`). `CHG-001` sudah selesai untuk bagian daftar peserta, status, sisa waktu, badge pelanggaran tab, status koreksi, dan tautan koreksi; layar menampilkan "Belum terhitung" alih-alih mengarang angka. Sisa pekerjaan yang bergantung keputusan ini adalah daftar santri yang belum masuk dan cerita pengawas "sesi sesuai kelas".

@@ -7,6 +7,7 @@ import {
 } from "../private/helpers"
 import {
   calculateNAR,
+  calculateDiniyahNR,
   getGradePredicate,
   generateCompetencyNarrative,
   isDiniyahSubject,
@@ -124,6 +125,7 @@ export const saveSubjectGrades = mutation({
         studentName: v.string(),
         institution: v.optional(v.string()),
         dailyScore: v.number(),
+        taskScore: v.optional(v.number()),
         dailyAssessments: v.optional(
           v.object({
             ph: v.optional(
@@ -139,6 +141,7 @@ export const saveSubjectGrades = mutation({
         ),
         midtermScore: v.number(),
         finalExamScore: v.number(),
+        attitudeScore: v.optional(v.number()),
         finalScore: v.optional(v.number()),
         predicate: v.optional(v.string()),
         competencyNarrative: v.optional(v.string()),
@@ -148,15 +151,23 @@ export const saveSubjectGrades = mutation({
   handler: async (ctx, args) => {
     const user = await requireAuthenticatedUser(ctx)
     const now = Date.now()
+    const subjectDoc = await ctx.db
+      .query("subjects")
+      .withIndex("by_code", (q) => q.eq("code", args.subjectCode))
+      .first()
+    const isDiniyah = isDiniyahSubject(args.subjectCode, subjectDoc?.name, subjectDoc?.category)
 
     let savedCount = 0
 
     for (const g of args.grades) {
       const dailyScore = typeof g.dailyScore === "number" && !isNaN(g.dailyScore) ? g.dailyScore : 0
+      const taskScore = typeof g.taskScore === "number" && !isNaN(g.taskScore) ? g.taskScore : 0
       const midtermScore = typeof g.midtermScore === "number" && !isNaN(g.midtermScore) ? g.midtermScore : 0
       const finalExamScore = typeof g.finalExamScore === "number" && !isNaN(g.finalExamScore) ? g.finalExamScore : 0
-      const calculatedNar = calculateNAR(dailyScore, midtermScore, finalExamScore)
-      const isDiniyah = isDiniyahSubject(args.subjectCode)
+      const attitudeScore = typeof g.attitudeScore === "number" && !isNaN(g.attitudeScore) ? g.attitudeScore : 0
+      const calculatedNar = isDiniyah
+        ? calculateDiniyahNR(taskScore, dailyScore, midtermScore, finalExamScore, attitudeScore)
+        : calculateNAR(dailyScore, midtermScore, finalExamScore)
       const finalScore =
         isDiniyah && typeof g.finalScore === "number" && !isNaN(g.finalScore)
           ? g.finalScore
@@ -187,9 +198,11 @@ export const saveSubjectGrades = mutation({
       if (existing) {
         await ctx.db.patch(existing._id, {
           dailyScore,
+          taskScore: isDiniyah ? taskScore : existing.taskScore,
           dailyAssessments: g.dailyAssessments !== undefined ? g.dailyAssessments : existing.dailyAssessments,
           midtermScore,
           finalExamScore,
+          attitudeScore: isDiniyah ? attitudeScore : existing.attitudeScore,
           finalScore,
           predicate,
           competencyNarrative,
@@ -207,6 +220,7 @@ export const saveSubjectGrades = mutation({
           className: args.className,
           institution,
           dailyScore,
+          ...(isDiniyah ? { taskScore, attitudeScore } : {}),
           dailyAssessments: g.dailyAssessments,
           midtermScore,
           finalExamScore,
@@ -263,6 +277,11 @@ export const pullGradesFromExamSession = mutation({
     }
 
     let matchedCount = 0
+    const subjectDoc = await ctx.db
+      .query("subjects")
+      .withIndex("by_code", (q) => q.eq("code", args.subjectCode))
+      .first()
+    const isDiniyah = isDiniyahSubject(args.subjectCode, subjectDoc?.name, subjectDoc?.category)
 
     for (const s of studentsInClass) {
       const nisnKey = (s.nisn ?? s.nis ?? "").trim()
@@ -286,12 +305,16 @@ export const pullGradesFromExamSession = mutation({
         .first()
 
       const dailyScore = existing?.dailyScore ?? 0
+      const taskScore = existing?.taskScore ?? 0
+      const attitudeScore = existing?.attitudeScore ?? 0
       const midtermScore =
         args.targetColumn === "midterm" ? pulledScore : (existing?.midtermScore ?? 0)
       const finalExamScore =
         args.targetColumn === "finalExam" ? pulledScore : (existing?.finalExamScore ?? 0)
 
-      const finalScore = calculateNAR(dailyScore, midtermScore, finalExamScore)
+      const finalScore = isDiniyah
+        ? calculateDiniyahNR(taskScore, dailyScore, midtermScore, finalExamScore, attitudeScore)
+        : calculateNAR(dailyScore, midtermScore, finalExamScore)
       const predicate = getGradePredicate(finalScore)
       const narrative = args.cpDescription
         ? generateCompetencyNarrative(finalScore, args.cpDescription)

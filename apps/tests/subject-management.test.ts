@@ -355,4 +355,24 @@ describe("Integrasi layar paket bank soal", () => {
     assert.ok(bankListPage.includes("@/components/ui/select"), "pemilih lembaga dan tingkat memakai Select")
     assert.ok(!/<select/.test(kelolaPage + bankListPage), "tidak ada elemen select mentah")
   })
+
+  it("mata pelajaran tambahan tersambung ke modul rapor dan leger beserta kategorinya", () => {
+    const raporQueries = read("convex/rapor/public/queries.ts")
+    const raporPage = read("app/(main)/rapor/page.tsx")
+
+    assert.match(functionBody(mutations, "addSubject"), /category:/)
+    assert.match(functionBody(mutations, "addSubject"), /passingScore:/)
+    assert.match(functionBody(mutations, "renameSubject"), /category:/)
+    assert.match(functionBody(mutations, "renameSubject"), /passingScore:/)
+
+    const legerBody = functionBody(raporQueries, "getClassLeger")
+    assert.ok(
+      !legerBody.includes("officialOrder.includes("),
+      "getClassLeger tidak boleh membuang mapel di luar officialOrder"
+    )
+    assert.ok(
+      !raporPage.includes("dbSubjects.length === 16"),
+      "legerSubjects di halaman rapor tidak boleh membatasi jumlah mapel ke 16"
+    )
+  })
 })
