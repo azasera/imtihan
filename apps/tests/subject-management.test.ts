@@ -121,11 +121,17 @@ describe("Kosakata lembaga dan tingkat resmi paket", () => {
 })
 
 describe("Jalur tulis mata pelajaran di backend", () => {
-  for (const name of ["addSubject", "renameSubject", "setSubjectActive", "deleteSubject"]) {
+  for (const name of ["addSubject", "renameSubject", "setSubjectActive"]) {
     it(`${name} hanya untuk pengajar yang sudah masuk`, () => {
       assert.match(functionBody(mutations, name), /await requireAuthenticatedUser\(ctx\)/)
     })
   }
+
+  it("deleteSubject hanya untuk administrator", () => {
+    const body = functionBody(mutations, "deleteSubject")
+    assert.match(body, /await requireAdmin\(ctx\)/)
+    assert.ok(!body.includes("requireAuthenticatedUser(ctx)"), "pengajar biasa tidak boleh menghapus mapel")
+  })
 
   it("penambahan memuat nama dan kode, dan menolak kode yang sudah dipakai", () => {
     const body = functionBody(mutations, "addSubject")
@@ -251,6 +257,13 @@ describe("Layar kelola mata pelajaran", () => {
     assert.match(kelolaPage, /disabled=\{subject\.bankCount > 0/)
     assert.match(kelolaPage, /Belum bisa dihapus, masih dipakai \{subject\.bankCount\} paket/)
     assert.match(kelolaPage, /confirm\(/)
+  })
+
+  it("tombol hapus permanen hanya dirender untuk administrator", () => {
+    assert.match(kelolaPage, /api\.users\.public\.queries\.getCurrentUser/)
+    assert.match(kelolaPage, /const isAdmin = currentUser\?\.role === "admin"/)
+    assert.match(kelolaPage, /\{isAdmin && \(/)
+    assert.match(kelolaPage, /Hanya administrator yang dapat menghapus mata pelajaran secara permanen\./)
   })
 
   it("keadaan muat tidak menampilkan angka nol yang menyesatkan", () => {

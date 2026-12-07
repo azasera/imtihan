@@ -66,6 +66,8 @@ export default function KelolaMataPelajaranPage() {
   const router = useRouter()
   const { data: session, isPending: isSessionPending } = authClient.useSession()
   const isLoggedIn = !!session?.user
+  const currentUser = useQuery(api.users.public.queries.getCurrentUser)
+  const isAdmin = currentUser?.role === "admin"
   const subjects = useQuery(
     api.bank.public.queries.listSubjectsWithUsage,
     isLoggedIn ? {} : "skip"
@@ -183,6 +185,10 @@ export default function KelolaMataPelajaranPage() {
 
   async function handleDelete(subject: SubjectWithUsage) {
     if (!requireLogin()) return
+    if (!isAdmin) {
+      toast.error("Hanya administrator yang dapat menghapus mata pelajaran secara permanen.")
+      return
+    }
     if (subject.bankCount > 0) {
       toast.error(`Mata pelajaran ini masih dipakai ${subject.bankCount} paket sehingga tidak bisa dihapus.`)
       return
@@ -427,18 +433,20 @@ export default function KelolaMataPelajaranPage() {
                                     ? "Nonaktifkan"
                                     : "Aktifkan kembali"}
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-xs h-7 px-2 text-destructive hover:bg-destructive/10"
-                                onClick={() => handleDelete(subject)}
-                                disabled={subject.bankCount > 0 || pendingRow === `hapus:${subject._id}`}
-                              >
-                                <Trash2Icon className="size-3.5" />
-                                Hapus
-                              </Button>
+                              {isAdmin && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-xs h-7 px-2 text-destructive hover:bg-destructive/10"
+                                  onClick={() => handleDelete(subject)}
+                                  disabled={subject.bankCount > 0 || pendingRow === `hapus:${subject._id}`}
+                                >
+                                  <Trash2Icon className="size-3.5" />
+                                  Hapus
+                                </Button>
+                              )}
                             </div>
-                            {subject.bankCount > 0 && (
+                            {isAdmin && subject.bankCount > 0 && (
                               <p className="text-[11px] text-muted-foreground mt-1">
                                 Belum bisa dihapus, masih dipakai {subject.bankCount} paket
                               </p>
@@ -510,17 +518,19 @@ export default function KelolaMataPelajaranPage() {
                           >
                             {subject.isActive ? "Nonaktifkan" : "Aktifkan kembali"}
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-xs h-7 px-2 text-destructive hover:bg-destructive/10"
-                            onClick={() => handleDelete(subject)}
-                            disabled={subject.bankCount > 0}
-                          >
-                            Hapus
-                          </Button>
+                          {isAdmin && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-xs h-7 px-2 text-destructive hover:bg-destructive/10"
+                              onClick={() => handleDelete(subject)}
+                              disabled={subject.bankCount > 0}
+                            >
+                              Hapus
+                            </Button>
+                          )}
                         </div>
-                        {subject.bankCount > 0 && (
+                        {isAdmin && subject.bankCount > 0 && (
                           <p className="text-[11px] text-muted-foreground">
                             Hapus belum tersedia karena masih dipakai {subject.bankCount} paket.
                           </p>

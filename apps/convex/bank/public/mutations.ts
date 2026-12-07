@@ -759,14 +759,16 @@ export const setSubjectActive = mutation({
 })
 
 /**
- * Menghapus mata pelajaran permanen. Hanya boleh bila tidak ada satu pun paket yang memakainya.
+ * Menghapus mata pelajaran permanen. Hanya administrator, dan hanya boleh
+ * bila tidak ada satu pun paket yang memakainya. Pengajar tetap dapat
+ * menonaktifkan mapel tanpa menghilangkan barisnya.
  */
 export const deleteSubject = mutation({
   args: {
     subjectId: v.id("subjects"),
   },
   handler: async (ctx, args) => {
-    await requireAuthenticatedUser(ctx)
+    await requireAdmin(ctx)
     const subject = await loadSubject(ctx, args.subjectId)
 
     const usingBanks = await ctx.db
