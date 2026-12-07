@@ -30,7 +30,7 @@ import {
   type ImportMatchResult,
   type StudentRecord,
 } from "@/lib/excel-grade-import"
-import { downloadGradeTemplate } from "@/lib/rapor-template"
+import { downloadDiniyahGradeTemplate, downloadGradeTemplate } from "@/lib/rapor-template"
 
 interface GradeImportModalProps {
   open: boolean
@@ -40,6 +40,8 @@ interface GradeImportModalProps {
   subjectCode: string
   className: string
   students: StudentRecord[]
+  /** Mapel diniyah memakai kolom NRTH, NRUH, PTS, PAS, NRSKK */
+  isDiniyah?: boolean
   onConfirm: (
     results: ImportMatchResult[],
     targetColumn?: "PH" | "STS" | "SAS"
@@ -55,6 +57,7 @@ export function GradeImportModal({
   subjectCode,
   className,
   students,
+  isDiniyah = false,
   onConfirm,
 }: GradeImportModalProps) {
   const [step, setStep] = React.useState<ImportStep>("setup")
@@ -85,7 +88,11 @@ export function GradeImportModal({
       nisn: s.nisn,
       name: s.name,
     }))
-    downloadGradeTemplate(templateStudents, className, subjectCode, subjectName)
+    if (isDiniyah) {
+      downloadDiniyahGradeTemplate(templateStudents, className, subjectCode, subjectName)
+    } else {
+      downloadGradeTemplate(templateStudents, className, subjectCode, subjectName)
+    }
     toast.success(`Template ${subjectCode} — ${className} berhasil diunduh!`)
   }
 
@@ -108,7 +115,12 @@ export function GradeImportModal({
       }
 
       const hasMulti = parsed.some(
-        (p) => p.ph !== null || p.sts !== null || p.sas !== null
+        (p) =>
+          p.ph !== null ||
+          p.sts !== null ||
+          p.sas !== null ||
+          (p.task !== null && p.task !== undefined) ||
+          (p.attitude !== null && p.attitude !== undefined)
       )
       setIsMultiColumnMode(hasMulti)
 
@@ -165,6 +177,8 @@ export function GradeImportModal({
   const phCount = matchedList.filter((r) => r.ph !== null).length
   const stsCount = matchedList.filter((r) => r.sts !== null).length
   const sasCount = matchedList.filter((r) => r.sas !== null).length
+  const taskCount = matchedList.filter((r) => r.task !== null).length
+  const attitudeCount = matchedList.filter((r) => r.attitude !== null).length
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -182,20 +196,23 @@ export function GradeImportModal({
         {/* ── STEP 1: Setup ── */}
         {step === "setup" && (
           <div className="space-y-4 py-2">
-            {/* Unduh Template 3-in-1 */}
+            {/* Unduh Template */}
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 space-y-2">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                    Template Excel 3-in-1 (PH, STS, SAS)
+                    {isDiniyah
+                      ? "Template Excel Rapor Diniyah (NRTH, NRUH, PTS, PAS, NRSKK)"
+                      : "Template Excel 3-in-1 (PH, STS, SAS)"}
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
-                    Satu file template memuat kolom No, NISN, Nama Santri, PH, STS, dan SAS.
-                    Unduh template, isi nilai pada kolom terkait, lalu unggah kembali.
+                    {isDiniyah
+                      ? "Satu file template memuat kolom No, NISN, Nama Santri, NRTH, NRUH, PTS, PAS, dan NRSKK. Nilai Raport dihitung otomatis setelah diimpor."
+                      : "Satu file template memuat kolom No, NISN, Nama Santri, PH, STS, dan SAS. Unduh template, isi nilai pada kolom terkait, lalu unggah kembali."}
                   </p>
                 </div>
                 <Badge variant="outline" className="text-[10px] text-emerald-700 dark:text-emerald-300 border-emerald-500/40 shrink-0">
-                  Format 3 Nilai
+                  {isDiniyah ? "Format Diniyah" : "Format 3 Nilai"}
                 </Badge>
               </div>
 
@@ -280,7 +297,11 @@ export function GradeImportModal({
                     : "text-blue-700 dark:text-blue-300 border-blue-500/40"
                 )}
               >
-                {isMultiColumnMode ? "Format 3 Nilai Sekaligus (PH, STS, SAS)" : "Format Nilai Tunggal"}
+                {isMultiColumnMode
+                  ? isDiniyah
+                    ? "Format Diniyah (5 Nilai)"
+                    : "Format 3 Nilai Sekaligus (PH, STS, SAS)"
+                  : "Format Nilai Tunggal"}
               </Badge>
             </div>
 
@@ -294,7 +315,9 @@ export function GradeImportModal({
                   </p>
                   <p className="text-[10px] text-muted-foreground">
                     {isMultiColumnMode
-                      ? `PH: ${phCount} • STS: ${stsCount} • SAS: ${sasCount} terisi`
+                      ? isDiniyah
+                        ? `NRTH: ${taskCount} • NRUH: ${phCount} • PTS: ${stsCount} • PAS: ${sasCount} • NRSKK: ${attitudeCount} terisi`
+                        : `PH: ${phCount} • STS: ${stsCount} • SAS: ${sasCount} terisi`
                       : `Siap disimpan: ${readyToSave}`}
                   </p>
                 </div>
@@ -327,9 +350,21 @@ export function GradeImportModal({
                     <th className="p-2 w-10 text-center">No</th>
                     <th className="p-2 w-28">NISN</th>
                     <th className="p-2 min-w-40">Nama Santri</th>
-                    <th className="p-2 w-16 text-center">PH</th>
-                    <th className="p-2 w-16 text-center">STS</th>
-                    <th className="p-2 w-16 text-center">SAS</th>
+                    {isDiniyah ? (
+                      <>
+                        <th className="p-2 w-16 text-center">NRTH</th>
+                        <th className="p-2 w-16 text-center">NRUH</th>
+                        <th className="p-2 w-16 text-center">PTS</th>
+                        <th className="p-2 w-16 text-center">PAS</th>
+                        <th className="p-2 w-16 text-center">NRSKK</th>
+                      </>
+                    ) : (
+                      <>
+                        <th className="p-2 w-16 text-center">PH</th>
+                        <th className="p-2 w-16 text-center">STS</th>
+                        <th className="p-2 w-16 text-center">SAS</th>
+                      </>
+                    )}
                     <th className="p-2 w-24 text-center">Status</th>
                   </tr>
                 </thead>
@@ -353,15 +388,37 @@ export function GradeImportModal({
                           </span>
                         )}
                       </td>
-                      <td className="p-2 text-center font-bold">
-                        {r.ph !== null ? r.ph : "—"}
-                      </td>
-                      <td className="p-2 text-center font-bold">
-                        {r.sts !== null ? r.sts : "—"}
-                      </td>
-                      <td className="p-2 text-center font-bold">
-                        {r.sas !== null ? r.sas : "—"}
-                      </td>
+                      {isDiniyah ? (
+                        <>
+                          <td className="p-2 text-center font-bold">
+                            {r.task !== null ? r.task : "—"}
+                          </td>
+                          <td className="p-2 text-center font-bold">
+                            {r.ph !== null ? r.ph : "—"}
+                          </td>
+                          <td className="p-2 text-center font-bold">
+                            {r.sts !== null ? r.sts : "—"}
+                          </td>
+                          <td className="p-2 text-center font-bold">
+                            {r.sas !== null ? r.sas : "—"}
+                          </td>
+                          <td className="p-2 text-center font-bold">
+                            {r.attitude !== null ? r.attitude : "—"}
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="p-2 text-center font-bold">
+                            {r.ph !== null ? r.ph : "—"}
+                          </td>
+                          <td className="p-2 text-center font-bold">
+                            {r.sts !== null ? r.sts : "—"}
+                          </td>
+                          <td className="p-2 text-center font-bold">
+                            {r.sas !== null ? r.sas : "—"}
+                          </td>
+                        </>
+                      )}
                       <td className="p-2 text-center">
                         {r.status === "matched_nisn" && (
                           <Badge

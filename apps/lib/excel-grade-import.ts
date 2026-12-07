@@ -18,12 +18,16 @@ export interface ParsedExcelRow {
   name: string
   /** Nilai mentah tunggal jika berkas berformat 1 kolom nilai (legacy/fallback) */
   rawValue?: number
-  /** Nilai Penilaian Harian (PH) */
+  /** Nilai Penilaian Harian (PH) atau NRUH pada rapor diniyah */
   ph?: number | null
   /** Nilai Sumatif Tengah Semester (STS) */
   sts?: number | null
   /** Nilai Sumatif Akhir Semester (SAS) */
   sas?: number | null
+  /** Nilai Rata-rata Tugas Harian (NRTH) khusus rapor diniyah */
+  task?: number | null
+  /** Nilai Rata-rata Sikap/Akhlak (NRSKK) khusus rapor diniyah */
+  attitude?: number | null
 }
 
 /** Santri dari database (minimal yang diperlukan untuk matching) */
@@ -48,6 +52,10 @@ export interface ImportMatchResult {
   sts: number | null
   /** Nilai SAS (null jika kosong/tidak diisi di Excel) */
   sas: number | null
+  /** Nilai NRTH (null jika kosong/tidak diisi di Excel) */
+  task: number | null
+  /** Nilai NRSKK (null jika kosong/tidak diisi di Excel) */
+  attitude: number | null
   /** Nilai tunggal untuk backward compatibility */
   value: number | null
   status: MatchStatus
@@ -91,8 +99,12 @@ export interface DetectedColumns {
   phCol: number
   stsCol: number
   sasCol: number
+  taskCol: number
+  attitudeCol: number
   valueCol: number
   isMultiColumn: boolean
+  /** True bila header memuat kolom khas rapor diniyah (NRTH/NRSKK) */
+  isDiniyahFormat: boolean
 }
 
 /**
@@ -106,8 +118,11 @@ export function detectColumns(rows: unknown[][]): DetectedColumns {
     phCol: 3,
     stsCol: 4,
     sasCol: 5,
+    taskCol: -1,
+    attitudeCol: -1,
     valueCol: 3,
     isMultiColumn: true,
+    isDiniyahFormat: false,
   }
 
   if (rows.length === 0) return fallback
@@ -124,16 +139,33 @@ export function detectColumns(rows: unknown[][]): DetectedColumns {
     (h) => h.includes("nama") || h.includes("siswa") || h.includes("santri") || h.includes("murid")
   )
 
-  // Coba cocokkan header 3 Nilai (PH, STS, SAS)
-  const phIdx = headerRow.findIndex(
-    (h) =>
-      h === "ph" ||
-      h.startsWith("ph ") ||
-      h.includes("ph /") ||
-      h.includes("ph/") ||
-      h.includes("harian") ||
-      h.includes("tugas")
+  // Kolom khas rapor diniyah. "PH / Tugas" tetap dianggap kolom PH, bukan NRTH.
+  const taskIdx = headerRow.findIndex(
+    (h) => !h.includes("ph") && (h.includes("nrth") || h.includes("tugas"))
   )
+
+  const nruhIdx = headerRow.findIndex(
+    (h) => h.includes("nruh") || h.includes("ulangan")
+  )
+
+  const attitudeIdx = headerRow.findIndex(
+    (h) => h.includes("nrskk") || h.includes("sikap") || h.includes("akhlak")
+  )
+
+  // Kolom nilai harian: NRUH untuk diniyah, PH/harian untuk format umum.
+  const phIdx =
+    nruhIdx !== -1
+      ? nruhIdx
+      : headerRow.findIndex(
+          (h, idx) =>
+            idx !== taskIdx &&
+            idx !== attitudeIdx &&
+            (h === "ph" ||
+              h.startsWith("ph ") ||
+              h.includes("ph /") ||
+              h.includes("ph/") ||
+              h.includes("harian"))
+        )
 
   const stsIdx = headerRow.findIndex(
     (h) =>
@@ -158,7 +190,8 @@ export function detectColumns(rows: unknown[][]): DetectedColumns {
       h.includes("final")
   )
 
-  const isMultiColumn = phIdx !== -1 || stsIdx !== -1 || sasIdx !== -1
+  const isDiniyahFormat = taskIdx !== -1 || attitudeIdx !== -1
+  const isMultiColumn = phIdx !== -1 || stsIdx !== -1 || sasIdx !== -1 || isDiniyahFormat
 
   // Coba cocokkan header single nilai (fallback format lama)
   const valueIdx = headerRow.findIndex(
@@ -173,11 +206,14 @@ export function detectColumns(rows: unknown[][]): DetectedColumns {
     return {
       nisnCol: nisnIdx !== -1 ? nisnIdx : 1,
       nameCol: nameIdx !== -1 ? nameIdx : 2,
-      phCol: phIdx !== -1 ? phIdx : (isMultiColumn ? 3 : -1),
-      stsCol: stsIdx !== -1 ? stsIdx : (isMultiColumn ? 4 : -1),
-      sasCol: sasIdx !== -1 ? sasIdx : (isMultiColumn ? 5 : -1),
+      phCol: phIdx !== -1 ? phIdx : (isMultiColumn ? (isDiniyahFormat ? 4 : 3) : -1),
+      stsCol: stsIdx !== -1 ? stsIdx : (isMultiColumn ? (isDiniyahFormat ? 5 : 4) : -1),
+      sasCol: sasIdx !== -1 ? sasIdx : (isMultiColumn ? (isDiniyahFormat ? 6 : 5) : -1),
+      taskCol: taskIdx,
+      attitudeCol: attitudeIdx,
       valueCol: valueIdx !== -1 ? valueIdx : 3,
       isMultiColumn: isMultiColumn || (!isMultiColumn && valueIdx === -1 && (rows[0].length >= 6)),
+      isDiniyahFormat,
     }
   }
 
@@ -192,8 +228,11 @@ export function detectColumns(rows: unknown[][]): DetectedColumns {
       phCol: 3,
       stsCol: 4,
       sasCol: 5,
+      taskCol: -1,
+      attitudeCol: -1,
       valueCol: 3,
       isMultiColumn: true,
+      isDiniyahFormat: false,
     }
   }
 
@@ -252,15 +291,20 @@ export async function parseExcelFile(file: File): Promise<ParsedExcelRow[]> {
       const rawPh = detected.phCol !== -1 ? tryParseScore(row[detected.phCol]) : NaN
       const rawSts = detected.stsCol !== -1 ? tryParseScore(row[detected.stsCol]) : NaN
       const rawSas = detected.sasCol !== -1 ? tryParseScore(row[detected.sasCol]) : NaN
+      const rawTask = detected.taskCol !== -1 ? tryParseScore(row[detected.taskCol]) : NaN
+      const rawAttitude =
+        detected.attitudeCol !== -1 ? tryParseScore(row[detected.attitudeCol]) : NaN
 
       const ph = isNaN(rawPh) ? null : rawPh
       const sts = isNaN(rawSts) ? null : rawSts
       const sas = isNaN(rawSas) ? null : rawSas
+      const task = isNaN(rawTask) ? null : rawTask
+      const attitude = isNaN(rawAttitude) ? null : rawAttitude
 
-      const firstValid = ph ?? sts ?? sas
+      const firstValid = ph ?? sts ?? sas ?? task ?? attitude
       const rawValue = firstValid !== null ? firstValid : NaN
 
-      result.push({ nisn, name, ph, sts, sas, rawValue })
+      result.push({ nisn, name, ph, sts, sas, task, attitude, rawValue })
     } else {
       const rawValue = tryParseScore(row[detected.valueCol])
       result.push({ nisn, name, rawValue, ph: null, sts: null, sas: null })
@@ -314,6 +358,8 @@ export function matchExcelToStudents(
         ph: null,
         sts: null,
         sas: null,
+        task: null,
+        attitude: null,
         value: null,
         status: "unmatched",
       } satisfies ImportMatchResult
@@ -322,9 +368,12 @@ export function matchExcelToStudents(
     const hasPh = match.ph !== null && match.ph !== undefined && !isNaN(match.ph)
     const hasSts = match.sts !== null && match.sts !== undefined && !isNaN(match.sts)
     const hasSas = match.sas !== null && match.sas !== undefined && !isNaN(match.sas)
+    const hasTask = match.task !== null && match.task !== undefined && !isNaN(match.task)
+    const hasAttitude =
+      match.attitude !== null && match.attitude !== undefined && !isNaN(match.attitude)
     const hasRaw = match.rawValue !== undefined && !isNaN(match.rawValue)
 
-    const hasAnyScore = hasPh || hasSts || hasSas || hasRaw
+    const hasAnyScore = hasPh || hasSts || hasSas || hasTask || hasAttitude || hasRaw
 
     if (!hasAnyScore) {
       return {
@@ -335,6 +384,8 @@ export function matchExcelToStudents(
         ph: null,
         sts: null,
         sas: null,
+        task: null,
+        attitude: null,
         value: null,
         status: "no_value",
         excelName: match.name || undefined,
@@ -363,6 +414,8 @@ export function matchExcelToStudents(
       ph: phVal,
       sts: stsVal,
       sas: sasVal,
+      task: hasTask ? match.task! : null,
+      attitude: hasAttitude ? match.attitude! : null,
       value: primaryValue,
       status: isNisnMatched ? "matched_nisn" : "matched_name",
       excelName: match.name || undefined,
@@ -375,6 +428,11 @@ export function filterMatchedResults(results: ImportMatchResult[]): ImportMatchR
   return results.filter(
     (r) =>
       (r.status === "matched_nisn" || r.status === "matched_name") &&
-      (r.ph !== null || r.sts !== null || r.sas !== null || r.value !== null)
+      (r.ph !== null ||
+        r.sts !== null ||
+        r.sas !== null ||
+        r.task !== null ||
+        r.attitude !== null ||
+        r.value !== null)
   )
 }

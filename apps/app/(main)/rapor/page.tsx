@@ -739,16 +739,23 @@ export default function RaporPage() {
         newFinal = importedRow.value
       }
 
+      const newTask =
+        isCurrentSubjectDiniyah && importedRow.task !== null ? importedRow.task : g.taskScore
+      const newAttitude =
+        isCurrentSubjectDiniyah && importedRow.attitude !== null
+          ? importedRow.attitude
+          : g.attitudeScore
+
       return {
         santriId: g.santriId,
         nisn: g.nisn,
         studentName: g.studentName,
         institution: g.institution,
         dailyScore: newDaily,
-        taskScore: g.taskScore,
+        taskScore: newTask,
         midtermScore: newMidterm,
         finalExamScore: newFinal,
-        attitudeScore: g.attitudeScore,
+        attitudeScore: newAttitude,
         competencyNarrative: g.competencyNarrative,
       }
     })
@@ -2531,6 +2538,7 @@ export default function RaporPage() {
           name: g.studentName,
           institution: g.institution,
         }))}
+        isDiniyah={isCurrentSubjectDiniyah}
         onConfirm={handleImportConfirm}
       />
 

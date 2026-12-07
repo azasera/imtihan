@@ -201,4 +201,95 @@ describe("Utilitas Import Nilai Excel Rapor", () => {
     assert.equal(isNaN(tryParseScore(-5)), true)
     assert.equal(isNaN(tryParseScore(105)), true)
   })
+
+  it("mendeteksi kolom template khusus rapor diniyah (NRTH, NRUH, PTS, PAS, NRSKK)", () => {
+    const headerRow = [
+      [
+        "No",
+        "NISN",
+        "Nama Santri",
+        "NRTH (Tugas Harian)",
+        "NRUH (Ulangan Harian)",
+        "PTS (Tengah Semester)",
+        "PAS (Akhir Semester)",
+        "NRSKK (Sikap Akhlak)",
+      ],
+    ]
+    const detected = detectColumns(headerRow)
+
+    assert.equal(detected.nisnCol, 1)
+    assert.equal(detected.nameCol, 2)
+    assert.equal(detected.taskCol, 3)
+    assert.equal(detected.phCol, 4)
+    assert.equal(detected.stsCol, 5)
+    assert.equal(detected.sasCol, 6)
+    assert.equal(detected.attitudeCol, 7)
+    assert.equal(detected.isDiniyahFormat, true)
+    assert.equal(detected.isMultiColumn, true)
+  })
+
+  it("mencocokkan 5 komponen nilai diniyah sekaligus", () => {
+    const parsedRows = [
+      {
+        nisn: "0012345678",
+        name: "Abdullah bin Fulan",
+        task: 80,
+        ph: 85,
+        sts: 90,
+        sas: 88,
+        attitude: 92,
+      },
+    ]
+
+    const results = matchExcelToStudents(parsedRows, mockStudents)
+    const s1 = results.find((r) => r.santriId === "s1")
+    assert.ok(s1)
+    assert.equal(s1.status, "matched_nisn")
+    assert.equal(s1.task, 80)
+    assert.equal(s1.ph, 85)
+    assert.equal(s1.sts, 90)
+    assert.equal(s1.sas, 88)
+    assert.equal(s1.attitude, 92)
+  })
+
+  it("tetap menyimpan baris diniyah yang hanya mengisi sebagian komponen", () => {
+    const parsedRows = [
+      {
+        nisn: "0012345678",
+        name: "Abdullah bin Fulan",
+        task: 78,
+        ph: null,
+        sts: null,
+        sas: null,
+        attitude: null,
+      },
+    ]
+
+    const results = matchExcelToStudents(parsedRows, mockStudents)
+    const s1 = results.find((r) => r.santriId === "s1")
+    assert.ok(s1)
+    assert.equal(s1.status, "matched_nisn")
+    assert.equal(s1.task, 78)
+    assert.equal(filterMatchedResults(results).length, 1)
+  })
+
+  it("menandai tanpa nilai jika seluruh komponen diniyah kosong", () => {
+    const parsedRows = [
+      {
+        nisn: "0012345678",
+        name: "Abdullah bin Fulan",
+        task: null,
+        ph: null,
+        sts: null,
+        sas: null,
+        attitude: null,
+      },
+    ]
+
+    const results = matchExcelToStudents(parsedRows, mockStudents)
+    const s1 = results.find((r) => r.santriId === "s1")
+    assert.ok(s1)
+    assert.equal(s1.status, "no_value")
+    assert.equal(filterMatchedResults(results).length, 0)
+  })
 })
