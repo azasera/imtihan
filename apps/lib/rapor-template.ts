@@ -3,8 +3,10 @@
  *
  * Dua format tersedia:
  *   - Umum:   No | NISN | Nama Santri | PH | STS | SAS
- *   - Diniyah: No | NISN | Nama Santri | NRTH | NRUH | PTS | PAS | NRSKK
+ *   - Diniyah: No | NISN | Nama Santri | NRTH | NRUH | PTS | PAS | NRSKK | NR
  * Satu file siap diisi seluruh komponen nilai sekaligus oleh guru.
+ * Kolom NR opsional: bila diisi, menjadi Nilai Raport manual dan mengalahkan
+ * hasil kalkulasi komponen.
  */
 
 import * as XLSX from "xlsx"
@@ -24,6 +26,7 @@ export const DINIYAH_TEMPLATE_HEADERS = [
   "PTS (Tengah Semester)",
   "PAS (Akhir Semester)",
   "NRSKK (Sikap Akhlak)",
+  "NR (Nilai Raport)",
 ]
 
 /**
@@ -103,7 +106,7 @@ export function downloadDiniyahGradeTemplate(
 ): void {
   const ws = buildGradeTemplateSheet(
     DINIYAH_TEMPLATE_HEADERS,
-    [6, 18, 38, 22, 24, 22, 22, 22],
+    [6, 18, 38, 22, 24, 22, 22, 22, 20],
     students
   )
 

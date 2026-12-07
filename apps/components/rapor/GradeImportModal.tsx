@@ -120,7 +120,8 @@ export function GradeImportModal({
           p.sts !== null ||
           p.sas !== null ||
           (p.task !== null && p.task !== undefined) ||
-          (p.attitude !== null && p.attitude !== undefined)
+          (p.attitude !== null && p.attitude !== undefined) ||
+          (p.finalScore !== null && p.finalScore !== undefined)
       )
       setIsMultiColumnMode(hasMulti)
 
@@ -179,6 +180,7 @@ export function GradeImportModal({
   const sasCount = matchedList.filter((r) => r.sas !== null).length
   const taskCount = matchedList.filter((r) => r.task !== null).length
   const attitudeCount = matchedList.filter((r) => r.attitude !== null).length
+  const finalScoreCount = matchedList.filter((r) => r.finalScore !== null).length
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -202,12 +204,12 @@ export function GradeImportModal({
                 <div>
                   <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                     {isDiniyah
-                      ? "Template Excel Rapor Diniyah (NRTH, NRUH, PTS, PAS, NRSKK)"
+                      ? "Template Excel Rapor Diniyah (NRTH, NRUH, PTS, PAS, NRSKK, NR)"
                       : "Template Excel 3-in-1 (PH, STS, SAS)"}
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     {isDiniyah
-                      ? "Satu file template memuat kolom No, NISN, Nama Santri, NRTH, NRUH, PTS, PAS, dan NRSKK. Nilai Raport dihitung otomatis setelah diimpor."
+                      ? "Satu file template memuat kolom No, NISN, Nama Santri, NRTH, NRUH, PTS, PAS, dan NRSKK. Nilai Raport dihitung otomatis, atau isi kolom NR bila ingin menimpanya secara manual."
                       : "Satu file template memuat kolom No, NISN, Nama Santri, PH, STS, dan SAS. Unduh template, isi nilai pada kolom terkait, lalu unggah kembali."}
                   </p>
                 </div>
@@ -316,7 +318,7 @@ export function GradeImportModal({
                   <p className="text-[10px] text-muted-foreground">
                     {isMultiColumnMode
                       ? isDiniyah
-                        ? `NRTH: ${taskCount} • NRUH: ${phCount} • PTS: ${stsCount} • PAS: ${sasCount} • NRSKK: ${attitudeCount} terisi`
+                        ? `NRTH: ${taskCount} • NRUH: ${phCount} • PTS: ${stsCount} • PAS: ${sasCount} • NRSKK: ${attitudeCount} • NR: ${finalScoreCount} terisi`
                         : `PH: ${phCount} • STS: ${stsCount} • SAS: ${sasCount} terisi`
                       : `Siap disimpan: ${readyToSave}`}
                   </p>
@@ -357,6 +359,7 @@ export function GradeImportModal({
                         <th className="p-2 w-16 text-center">PTS</th>
                         <th className="p-2 w-16 text-center">PAS</th>
                         <th className="p-2 w-16 text-center">NRSKK</th>
+                        <th className="p-2 w-16 text-center">NR</th>
                       </>
                     ) : (
                       <>
@@ -404,6 +407,9 @@ export function GradeImportModal({
                           </td>
                           <td className="p-2 text-center font-bold">
                             {r.attitude !== null ? r.attitude : "—"}
+                          </td>
+                          <td className="p-2 text-center font-bold">
+                            {r.finalScore !== null ? r.finalScore : "—"}
                           </td>
                         </>
                       ) : (

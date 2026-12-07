@@ -202,7 +202,7 @@ describe("Utilitas Import Nilai Excel Rapor", () => {
     assert.equal(isNaN(tryParseScore(105)), true)
   })
 
-  it("mendeteksi kolom template khusus rapor diniyah (NRTH, NRUH, PTS, PAS, NRSKK)", () => {
+  it("mendeteksi kolom template khusus rapor diniyah (NRTH, NRUH, PTS, PAS, NRSKK, NR)", () => {
     const headerRow = [
       [
         "No",
@@ -213,6 +213,7 @@ describe("Utilitas Import Nilai Excel Rapor", () => {
         "PTS (Tengah Semester)",
         "PAS (Akhir Semester)",
         "NRSKK (Sikap Akhlak)",
+        "NR (Nilai Raport)",
       ],
     ]
     const detected = detectColumns(headerRow)
@@ -224,6 +225,7 @@ describe("Utilitas Import Nilai Excel Rapor", () => {
     assert.equal(detected.stsCol, 5)
     assert.equal(detected.sasCol, 6)
     assert.equal(detected.attitudeCol, 7)
+    assert.equal(detected.finalScoreCol, 8)
     assert.equal(detected.isDiniyahFormat, true)
     assert.equal(detected.isMultiColumn, true)
   })
@@ -271,6 +273,76 @@ describe("Utilitas Import Nilai Excel Rapor", () => {
     assert.equal(s1.status, "matched_nisn")
     assert.equal(s1.task, 78)
     assert.equal(filterMatchedResults(results).length, 1)
+  })
+
+  it("mencocokkan baris yang hanya mengisi NR tanpa menyalinnya ke komponen lain", () => {
+    const parsedRows = [
+      {
+        nisn: "0012345678",
+        name: "Abdullah bin Fulan",
+        ph: null,
+        sts: null,
+        sas: null,
+        task: null,
+        attitude: null,
+        finalScore: 82,
+        // parseExcelFile mengisi rawValue dari nilai pertama yang terisi
+        rawValue: 82,
+      },
+    ]
+
+    const results = matchExcelToStudents(parsedRows, mockStudents, "STS")
+    const s1 = results.find((r) => r.santriId === "s1")
+    assert.ok(s1)
+    assert.equal(s1.status, "matched_nisn")
+    assert.equal(s1.finalScore, 82)
+    assert.equal(s1.ph, null)
+    assert.equal(s1.sts, null)
+    assert.equal(s1.sas, null)
+    assert.equal(filterMatchedResults(results).length, 1)
+  })
+
+  it("hanya mengisi PAS tidak membuat STS terisi", () => {
+    const parsedRows = [
+      {
+        nisn: "0012345678",
+        name: "Abdullah bin Fulan",
+        ph: null,
+        sts: null,
+        sas: 90,
+        task: null,
+        attitude: null,
+        finalScore: null,
+        rawValue: 90,
+      },
+    ]
+
+    const results = matchExcelToStudents(parsedRows, mockStudents, "STS")
+    const s1 = results.find((r) => r.santriId === "s1")
+    assert.ok(s1)
+    assert.equal(s1.sts, null)
+    assert.equal(s1.sas, 90)
+  })
+
+  it("tetap memakai targetColumn untuk berkas legacy satu kolom nilai", () => {
+    const parsedRows = [
+      {
+        nisn: "0012345678",
+        name: "Abdullah bin Fulan",
+        rawValue: 87,
+        ph: null,
+        sts: null,
+        sas: null,
+      },
+    ]
+
+    const results = matchExcelToStudents(parsedRows, mockStudents, "STS")
+    const s1 = results.find((r) => r.santriId === "s1")
+    assert.ok(s1)
+    assert.equal(s1.status, "matched_nisn")
+    assert.equal(s1.sts, 87)
+    assert.equal(s1.sas, null)
+    assert.equal(s1.ph, null)
   })
 
   it("menandai tanpa nilai jika seluruh komponen diniyah kosong", () => {

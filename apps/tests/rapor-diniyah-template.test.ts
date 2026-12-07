@@ -11,7 +11,7 @@ describe("Template Excel Rapor Diniyah", () => {
     { no: 2, nisn: "", name: "Oldy Nurdiansyah" },
   ]
 
-  it("memakai 8 kolom sesuai komponen rapor diniyah", () => {
+  it("memakai 9 kolom sesuai komponen rapor diniyah", () => {
     assert.deepEqual(DINIYAH_TEMPLATE_HEADERS, [
       "No",
       "NISN",
@@ -21,26 +21,29 @@ describe("Template Excel Rapor Diniyah", () => {
       "PTS (Tengah Semester)",
       "PAS (Akhir Semester)",
       "NRSKK (Sikap Akhlak)",
+      "NR (Nilai Raport)",
     ])
   })
 
   it("membangun baris santri dengan kolom nilai kosong siap diisi", () => {
-    const ws = buildGradeTemplateSheet(DINIYAH_TEMPLATE_HEADERS, [6, 18, 38, 22, 24, 22, 22, 22], students)
+    const ws = buildGradeTemplateSheet(DINIYAH_TEMPLATE_HEADERS, [6, 18, 38, 22, 24, 22, 22, 22, 20], students)
 
     assert.equal(ws.A1?.v, "No")
     assert.equal(ws.B1?.v, "NISN")
     assert.equal(ws.C1?.v, "Nama Santri")
     assert.equal(ws.D1?.v, "NRTH (Tugas Harian)")
     assert.equal(ws.H1?.v, "NRSKK (Sikap Akhlak)")
+    assert.equal(ws.I1?.v, "NR (Nilai Raport)")
 
     assert.equal(ws.A2?.v, 1)
     assert.equal(ws.C2?.v, "Abdur Razzaq")
     assert.equal(ws.D2?.v, "")
     assert.equal(ws.H2?.v, "")
+    assert.equal(ws.I2?.v, "")
   })
 
   it("menjaga NISN berawalan nol tetap berupa teks", () => {
-    const ws = buildGradeTemplateSheet(DINIYAH_TEMPLATE_HEADERS, [6, 18, 38, 22, 24, 22, 22, 22], students)
+    const ws = buildGradeTemplateSheet(DINIYAH_TEMPLATE_HEADERS, [6, 18, 38, 22, 24, 22, 22, 22, 20], students)
 
     assert.equal(ws.B2?.t, "s")
     assert.equal(ws.B2?.v, "0143182548")

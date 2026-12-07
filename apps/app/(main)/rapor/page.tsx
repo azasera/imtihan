@@ -51,6 +51,7 @@ import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { GradeImportModal } from "@/components/rapor/GradeImportModal"
 import type { ImportMatchResult } from "@/lib/excel-grade-import"
+import { mapImportedRowToGrade } from "@/lib/rapor-import-map"
 import {
   Dialog,
   DialogContent,
@@ -716,47 +717,25 @@ export default function RaporPage() {
         }
       }
 
-      let newDaily = g.dailyScore
-      let newMidterm = g.midtermScore
-      let newFinal = g.finalExamScore
-
-      // Jika format 3-in-1 (ph, sts, sas ada di importedRow)
-      if (importedRow.ph !== null && importedRow.ph !== undefined) {
-        newDaily = importedRow.ph
-      } else if (targetColumn === "PH" && importedRow.value !== null && importedRow.value !== undefined) {
-        newDaily = importedRow.value
-      }
-
-      if (importedRow.sts !== null && importedRow.sts !== undefined) {
-        newMidterm = importedRow.sts
-      } else if (targetColumn === "STS" && importedRow.value !== null && importedRow.value !== undefined) {
-        newMidterm = importedRow.value
-      }
-
-      if (importedRow.sas !== null && importedRow.sas !== undefined) {
-        newFinal = importedRow.sas
-      } else if (targetColumn === "SAS" && importedRow.value !== null && importedRow.value !== undefined) {
-        newFinal = importedRow.value
-      }
-
-      const newTask =
-        isCurrentSubjectDiniyah && importedRow.task !== null ? importedRow.task : g.taskScore
-      const newAttitude =
-        isCurrentSubjectDiniyah && importedRow.attitude !== null
-          ? importedRow.attitude
-          : g.attitudeScore
+      const update = mapImportedRowToGrade(
+        importedRow,
+        {
+          dailyScore: g.dailyScore,
+          taskScore: g.taskScore,
+          midtermScore: g.midtermScore,
+          finalExamScore: g.finalExamScore,
+          attitudeScore: g.attitudeScore,
+        },
+        { isDiniyah: isCurrentSubjectDiniyah, targetColumn }
+      )
 
       return {
         santriId: g.santriId,
         nisn: g.nisn,
         studentName: g.studentName,
         institution: g.institution,
-        dailyScore: newDaily,
-        taskScore: newTask,
-        midtermScore: newMidterm,
-        finalExamScore: newFinal,
-        attitudeScore: newAttitude,
         competencyNarrative: g.competencyNarrative,
+        ...update,
       }
     })
 
@@ -772,7 +751,13 @@ export default function RaporPage() {
     const matched = results.filter(
       (r) =>
         (r.status === "matched_nisn" || r.status === "matched_name") &&
-        (r.ph !== null || r.sts !== null || r.sas !== null || r.value !== null)
+        (r.ph !== null ||
+          r.sts !== null ||
+          r.sas !== null ||
+          r.task !== null ||
+          r.attitude !== null ||
+          r.finalScore !== null ||
+          r.value !== null)
     ).length
     toast.success(`Berhasil import nilai dari Excel untuk ${matched} santri!`)
   }

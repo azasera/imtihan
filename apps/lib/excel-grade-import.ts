@@ -28,6 +28,8 @@ export interface ParsedExcelRow {
   task?: number | null
   /** Nilai Rata-rata Sikap/Akhlak (NRSKK) khusus rapor diniyah */
   attitude?: number | null
+  /** Nilai Raport (NR) hasil hitung guru, opsional untuk menimpa kalkulasi */
+  finalScore?: number | null
 }
 
 /** Santri dari database (minimal yang diperlukan untuk matching) */
@@ -56,6 +58,8 @@ export interface ImportMatchResult {
   task: number | null
   /** Nilai NRSKK (null jika kosong/tidak diisi di Excel) */
   attitude: number | null
+  /** Nilai Raport manual (null jika kosong) */
+  finalScore: number | null
   /** Nilai tunggal untuk backward compatibility */
   value: number | null
   status: MatchStatus
@@ -101,6 +105,7 @@ export interface DetectedColumns {
   sasCol: number
   taskCol: number
   attitudeCol: number
+  finalScoreCol: number
   valueCol: number
   isMultiColumn: boolean
   /** True bila header memuat kolom khas rapor diniyah (NRTH/NRSKK) */
@@ -120,6 +125,7 @@ export function detectColumns(rows: unknown[][]): DetectedColumns {
     sasCol: 5,
     taskCol: -1,
     attitudeCol: -1,
+    finalScoreCol: -1,
     valueCol: 3,
     isMultiColumn: true,
     isDiniyahFormat: false,
@@ -150,6 +156,15 @@ export function detectColumns(rows: unknown[][]): DetectedColumns {
 
   const attitudeIdx = headerRow.findIndex(
     (h) => h.includes("nrskk") || h.includes("sikap") || h.includes("akhlak")
+  )
+
+  // Kolom Nilai Raport manual (opsional) pada template diniyah.
+  const finalScoreIdx = headerRow.findIndex(
+    (h) =>
+      h.includes("nilai raport") ||
+      h.includes("nilai rapor") ||
+      h.includes("nilai akhir") ||
+      h === "nr"
   )
 
   // Kolom nilai harian: NRUH untuk diniyah, PH/harian untuk format umum.
@@ -211,6 +226,7 @@ export function detectColumns(rows: unknown[][]): DetectedColumns {
       sasCol: sasIdx !== -1 ? sasIdx : (isMultiColumn ? (isDiniyahFormat ? 6 : 5) : -1),
       taskCol: taskIdx,
       attitudeCol: attitudeIdx,
+      finalScoreCol: finalScoreIdx,
       valueCol: valueIdx !== -1 ? valueIdx : 3,
       isMultiColumn: isMultiColumn || (!isMultiColumn && valueIdx === -1 && (rows[0].length >= 6)),
       isDiniyahFormat,
@@ -230,6 +246,7 @@ export function detectColumns(rows: unknown[][]): DetectedColumns {
       sasCol: 5,
       taskCol: -1,
       attitudeCol: -1,
+      finalScoreCol: -1,
       valueCol: 3,
       isMultiColumn: true,
       isDiniyahFormat: false,
@@ -294,17 +311,20 @@ export async function parseExcelFile(file: File): Promise<ParsedExcelRow[]> {
       const rawTask = detected.taskCol !== -1 ? tryParseScore(row[detected.taskCol]) : NaN
       const rawAttitude =
         detected.attitudeCol !== -1 ? tryParseScore(row[detected.attitudeCol]) : NaN
+      const rawFinal =
+        detected.finalScoreCol !== -1 ? tryParseScore(row[detected.finalScoreCol]) : NaN
 
       const ph = isNaN(rawPh) ? null : rawPh
       const sts = isNaN(rawSts) ? null : rawSts
       const sas = isNaN(rawSas) ? null : rawSas
       const task = isNaN(rawTask) ? null : rawTask
       const attitude = isNaN(rawAttitude) ? null : rawAttitude
+      const finalScore = isNaN(rawFinal) ? null : rawFinal
 
-      const firstValid = ph ?? sts ?? sas ?? task ?? attitude
+      const firstValid = ph ?? sts ?? sas ?? task ?? attitude ?? finalScore
       const rawValue = firstValid !== null ? firstValid : NaN
 
-      result.push({ nisn, name, ph, sts, sas, task, attitude, rawValue })
+      result.push({ nisn, name, ph, sts, sas, task, attitude, finalScore, rawValue })
     } else {
       const rawValue = tryParseScore(row[detected.valueCol])
       result.push({ nisn, name, rawValue, ph: null, sts: null, sas: null })
@@ -360,6 +380,7 @@ export function matchExcelToStudents(
         sas: null,
         task: null,
         attitude: null,
+        finalScore: null,
         value: null,
         status: "unmatched",
       } satisfies ImportMatchResult
@@ -371,9 +392,12 @@ export function matchExcelToStudents(
     const hasTask = match.task !== null && match.task !== undefined && !isNaN(match.task)
     const hasAttitude =
       match.attitude !== null && match.attitude !== undefined && !isNaN(match.attitude)
+    const hasFinalScore =
+      match.finalScore !== null && match.finalScore !== undefined && !isNaN(match.finalScore)
     const hasRaw = match.rawValue !== undefined && !isNaN(match.rawValue)
 
-    const hasAnyScore = hasPh || hasSts || hasSas || hasTask || hasAttitude || hasRaw
+    const hasAnyScore =
+      hasPh || hasSts || hasSas || hasTask || hasAttitude || hasFinalScore || hasRaw
 
     if (!hasAnyScore) {
       return {
@@ -386,6 +410,7 @@ export function matchExcelToStudents(
         sas: null,
         task: null,
         attitude: null,
+        finalScore: null,
         value: null,
         status: "no_value",
         excelName: match.name || undefined,
@@ -397,8 +422,10 @@ export function matchExcelToStudents(
     let stsVal: number | null = hasSts ? match.sts! : null
     let sasVal: number | null = hasSas ? match.sas! : null
 
-    // Jika single-column format lama dan targetColumn diberikan
-    if (!hasPh && !hasSts && !hasSas && hasRaw) {
+    // Fallback targetColumn hanya untuk berkas satu kolom nilai (legacy).
+    // Baris multi-kolom yang hanya mengisi sebagian komponen (mis. hanya NR)
+    // tidak boleh menyalin nilainya ke kolom lain.
+    if (!hasPh && !hasSts && !hasSas && !hasTask && !hasAttitude && !hasFinalScore && hasRaw) {
       if (targetColumn === "PH") phVal = match.rawValue!
       else if (targetColumn === "STS") stsVal = match.rawValue!
       else if (targetColumn === "SAS") sasVal = match.rawValue!
@@ -416,6 +443,7 @@ export function matchExcelToStudents(
       sas: sasVal,
       task: hasTask ? match.task! : null,
       attitude: hasAttitude ? match.attitude! : null,
+      finalScore: hasFinalScore ? match.finalScore! : null,
       value: primaryValue,
       status: isNisnMatched ? "matched_nisn" : "matched_name",
       excelName: match.name || undefined,
@@ -433,6 +461,7 @@ export function filterMatchedResults(results: ImportMatchResult[]): ImportMatchR
         r.sas !== null ||
         r.task !== null ||
         r.attitude !== null ||
+        r.finalScore !== null ||
         r.value !== null)
   )
 }
