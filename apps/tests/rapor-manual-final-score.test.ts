@@ -73,8 +73,9 @@ describe("Penguncian Nilai Akhir Rapot Umum & Mode Fleksibel Rapot Diniyah", () 
     assert.match(source, /if \(field === "finalScore" && !isCurrentSubjectDiniyah\) \{\s*return\s*\}/)
 
     // Memastikan sel tabel Nilai Akhir bercabang antara Diniyah (Input) vs Umum (Teks Statis)
+    // dan nilai kosong tidak menampilkan angka 0 palsu.
     assert.match(source, /\{isCurrentSubjectDiniyah \? \(/)
-    assert.match(source, /<span className="font-bold text-sm text-foreground">[\s\S]*?\{g\.finalScore\}[\s\S]*?<\/span>/)
+    assert.match(source, /<span className="font-bold text-sm text-foreground">[\s\S]*?\{g\.hasScore \? g\.finalScore : ""\}[\s\S]*?<\/span>/)
 
     // Memastikan tombol reset RotateCcwIcon hanya ada pada mode manual mapel diniyah
     assert.match(source, /g\.isManualFinalScore &&/)

@@ -133,6 +133,29 @@ export function calculateDiniyahNR(
 }
 
 /**
+ * Menentukan apakah baris nilai sudah benar-benar diisi guru.
+ * Nilai 0 pada rapor diperlakukan sebagai "belum diisi" agar baris kosong
+ * tidak menyimpan 0 palsu yang ikut tercetak di rapor.
+ */
+export function hasEnteredScore(scores: {
+  dailyScore?: number
+  taskScore?: number
+  midtermScore?: number
+  finalExamScore?: number
+  attitudeScore?: number
+  finalScore?: number
+}): boolean {
+  return [
+    scores.dailyScore,
+    scores.taskScore,
+    scores.midtermScore,
+    scores.finalExamScore,
+    scores.attitudeScore,
+    scores.finalScore,
+  ].some((value) => typeof value === "number" && !isNaN(value) && value > 0)
+}
+
+/**
  * Menentukan predikat nilai rapor Kurikulum Merdeka & Diniyah At-Tauhid:
  * A: >= 89.5
  * B: >= 79.5

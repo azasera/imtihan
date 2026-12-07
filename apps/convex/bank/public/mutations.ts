@@ -4,6 +4,7 @@ import { mutation, internalMutation, type MutationCtx } from "../../_generated/s
 import { cleanStudentName } from "../../../lib/rapor-utils"
 import type { Doc, Id } from "../../_generated/dataModel"
 import { normalizeSubjectCode, resolveBankLevelPair } from "../../model/institutions"
+import { requireAdmin } from "../../model/auth"
 import { ACHIEVEMENT_REF_MAX_LENGTH } from "../../model/thinkingLevels"
 import {
   nextOrderNumber,
@@ -490,7 +491,9 @@ export const deleteQuestionBank = mutation({
 })
 
 /**
- * Inisialisasi daftar mata pelajaran default pesantren/madrasah.
+ * Menjamin 16 mata pelajaran resmi tersedia tanpa menghapus data apa pun.
+ * Mapel tambahan madrasah dan paket soalnya tidak pernah disentuh, sehingga
+ * menekan tombol sinkron berulang kali atau tanpa sengaja tetap aman.
  */
 export async function executeSeedOfficialSubjects(ctx: MutationCtx) {
   const officialSubjects = [
@@ -515,8 +518,6 @@ export async function executeSeedOfficialSubjects(ctx: MutationCtx) {
     { code: "SHIROH", name: "Shiroh", category: "diniyah" as const, passingScore: 70, description: "Sejarah Perjuangan Rasulullah SAW & Sahabat" },
   ]
 
-  const officialCodes = new Set(officialSubjects.map((s) => s.code))
-
   // 1. Harmonisasi B_ARAB -> BARAB bila ada
   const legacyBarab = await ctx.db
     .query("subjects")
@@ -538,33 +539,12 @@ export async function executeSeedOfficialSubjects(ctx: MutationCtx) {
         updatedAt: Date.now(),
       })
     } else {
-      await ctx.db.delete(legacyBarab._id)
+      // Kode lama dinonaktifkan, bukan dihapus, supaya tidak ada baris mapel yang hilang.
+      await ctx.db.patch(legacyBarab._id, { isActive: false, updatedAt: Date.now() })
     }
   }
 
-  // 2. Hapus mapel contoh / lama yang bukan bagian dari 16 mapel resmi (TARIKH, HADITS, TAHFIDZ, dll.)
-  const allCurrent = await ctx.db.query("subjects").collect()
-  for (const curr of allCurrent) {
-    if (!officialCodes.has(curr.code)) {
-      const banks = await ctx.db
-        .query("questionBanks")
-        .withIndex("by_subject", (idx) => idx.eq("subjectCode", curr.code))
-        .collect()
-      for (const b of banks) {
-        const questions = await ctx.db
-          .query("questions")
-          .withIndex("by_bank", (idx) => idx.eq("bankId", b._id))
-          .collect()
-        for (const q of questions) {
-          await ctx.db.delete(q._id)
-        }
-        await ctx.db.delete(b._id)
-      }
-      await ctx.db.delete(curr._id)
-    }
-  }
-
-  // 3. Upsert 16 mapel resmi
+  // 2. Upsert 16 mapel resmi. Mapel di luar daftar ini dibiarkan apa adanya.
   for (const s of officialSubjects) {
     const existing = await ctx.db
       .query("subjects")
@@ -593,7 +573,7 @@ export async function executeSeedOfficialSubjects(ctx: MutationCtx) {
     }
   }
 
-  // 4. Bersihkan nama santri dari sufiks NISN di tabel students
+  // 3. Bersihkan nama santri dari sufiks NISN di tabel students
   const students = await ctx.db.query("students").collect()
   let cleanedCount = 0
   for (const st of students) {
@@ -610,7 +590,7 @@ export async function executeSeedOfficialSubjects(ctx: MutationCtx) {
 export const seedDefaultSubjects = mutation({
   args: {},
   handler: async (ctx) => {
-    await requireAuthenticatedUser(ctx)
+    await requireAdmin(ctx)
     return await executeSeedOfficialSubjects(ctx)
   },
 })

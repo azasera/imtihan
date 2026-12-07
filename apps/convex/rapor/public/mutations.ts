@@ -10,6 +10,7 @@ import {
   calculateDiniyahNR,
   getGradePredicate,
   generateCompetencyNarrative,
+  hasEnteredScore,
   isDiniyahSubject,
 } from "../../../lib/rapor-utils"
 
@@ -175,16 +176,6 @@ export const saveSubjectGrades = mutation({
         isDiniyah && typeof g.finalScore === "number" && !isNaN(g.finalScore)
           ? g.finalScore
           : calculatedNar
-      const predicate = getGradePredicate(finalScore)
-      const competencyNarrative = g.competencyNarrative ?? ""
-
-      const instRaw = (g.institution || "").toUpperCase()
-      const institution: "SMPITA" | "SMAITA" | "MTA" =
-        instRaw === "SMAITA" || instRaw.includes("SMA")
-          ? "SMAITA"
-          : instRaw === "MTA" || instRaw.includes("MANZHUMAH")
-            ? "MTA"
-            : "SMPITA"
 
       const existing = await ctx.db
         .query("reportGrades")
@@ -197,6 +188,33 @@ export const saveSubjectGrades = mutation({
         )
         .filter((q) => q.eq(q.field("santriId"), g.santriId))
         .first()
+
+      // Baris tanpa nilai terisi tidak disimpan (dan baris kosong lama dihapus)
+      // agar angka 0 palsu tidak ikut tercetak di rapor.
+      if (
+        !hasEnteredScore({
+          dailyScore,
+          taskScore,
+          midtermScore,
+          finalExamScore,
+          attitudeScore,
+          finalScore,
+        })
+      ) {
+        if (existing) await ctx.db.delete(existing._id)
+        continue
+      }
+
+      const predicate = getGradePredicate(finalScore)
+      const competencyNarrative = g.competencyNarrative ?? ""
+
+      const instRaw = (g.institution || "").toUpperCase()
+      const institution: "SMPITA" | "SMAITA" | "MTA" =
+        instRaw === "SMAITA" || instRaw.includes("SMA")
+          ? "SMAITA"
+          : instRaw === "MTA" || instRaw.includes("MANZHUMAH")
+            ? "MTA"
+            : "SMPITA"
 
       if (existing) {
         await ctx.db.patch(existing._id, {

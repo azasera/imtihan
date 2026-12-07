@@ -376,3 +376,31 @@ describe("Integrasi layar paket bank soal", () => {
     )
   })
 })
+
+describe("Sinkronisasi 16 mapel resmi aman dijalankan", () => {
+  it("hanya administrator yang boleh memanggil sinkron", () => {
+    const body = functionBody(mutations, "seedDefaultSubjects")
+    assert.match(body, /await requireAdmin\(ctx\)/)
+    assert.ok(!body.includes("requireAuthenticatedUser(ctx)"), "pengajar biasa tidak boleh menyalin 16 mapel resmi")
+  })
+
+  it("sinkron tidak pernah menghapus mapel, paket, atau butir soal", () => {
+    const body = functionBody(mutations, "executeSeedOfficialSubjects")
+    assert.ok(!body.includes(".delete("), "rutinitas sinkron tidak boleh menghapus dokumen apa pun")
+    assert.match(body, /Kode lama dinonaktifkan, bukan dihapus/)
+    assert.match(body, /isActive: false/)
+    assert.ok(
+      !body.includes("ctx.db.query(\"questionBanks\")"),
+      "paket bank soal tidak boleh ikut dijelajahi untuk dihapus"
+    )
+  })
+
+  it("tombol sinkron dirender dan dijalankan hanya untuk admin", () => {
+    const raporPage = read("app/(main)/rapor/page.tsx")
+    assert.match(raporPage, /api\.users\.public\.queries\.getCurrentUser/)
+    assert.match(raporPage, /currentUser\?\.role === "admin"/)
+    assert.match(raporPage, /\{isAdmin && \(/)
+    assert.match(raporPage, /if \(!isAdmin\)/)
+    assert.match(raporPage, /Hanya administrator yang dapat menyinkronkan 16 mata pelajaran resmi/)
+  })
+})

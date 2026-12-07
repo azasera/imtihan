@@ -74,6 +74,7 @@ import {
   calculateDiniyahNR,
   getGradePredicate,
   generateCompetencyNarrative,
+  hasEnteredScore,
   getDefaultCpForSubject,
   cleanStudentName,
   isDiniyahSubject,
@@ -204,6 +205,8 @@ export default function RaporPage() {
 
   // Queries
   const subjects = useQuery(api.bank.public.queries.listSubjects) ?? []
+  const currentUser = useQuery(api.users.public.queries.getCurrentUser)
+  const isAdmin = currentUser?.role === "admin"
 
   const availableSubjectsList = React.useMemo(() => {
     const rawList = subjects.length > 0 ? subjects.filter((s) => s.isActive !== false) : OFFICIAL_SUBJECTS
@@ -339,7 +342,15 @@ export default function RaporPage() {
         }
       }
 
-      const predicate = getGradePredicate(finalScore)
+      const hasScore = hasEnteredScore({
+        dailyScore,
+        taskScore,
+        midtermScore,
+        finalExamScore,
+        attitudeScore,
+        finalScore,
+      })
+      const predicate = hasScore ? getGradePredicate(finalScore) : ""
       const competencyNarrative =
         ov?.competencyNarrative !== undefined ? ov.competencyNarrative : g.competencyNarrative
 
@@ -356,6 +367,7 @@ export default function RaporPage() {
         attitudeScore,
         finalScore,
         calculatedNar,
+        hasScore,
         isManualFinalScore,
         predicate,
         competencyNarrative,
@@ -459,6 +471,10 @@ export default function RaporPage() {
   }
 
   const handleSyncSubjects = async () => {
+    if (!isAdmin) {
+      toast.error("Hanya administrator yang dapat menyinkronkan 16 mata pelajaran resmi.")
+      return
+    }
     try {
       setIsSyncingSubjects(true)
       await seedSubjectsMutation({})
@@ -474,7 +490,7 @@ export default function RaporPage() {
     const cp = currentCp.trim() || getDefaultCpForSubject(selectedSubject)
     const newOverrides: Record<string, GradeOverride> = { ...gradeOverrides }
     editableGrades.forEach((g) => {
-      const narrative = generateCompetencyNarrative(g.finalScore, cp)
+      const narrative = g.hasScore ? generateCompetencyNarrative(g.finalScore, cp) : ""
       newOverrides[g.santriId] = {
         ...newOverrides[g.santriId],
         competencyNarrative: narrative,
@@ -508,9 +524,17 @@ export default function RaporPage() {
 
     const isManualFinal = field === "finalScore"
     const effectiveFinal = isManualFinal ? numericVal : calculatedNar
+    const hasScore = hasEnteredScore({
+      dailyScore: daily,
+      taskScore: task,
+      midtermScore: midterm,
+      finalExamScore: finalExam,
+      attitudeScore: attitude,
+      finalScore: effectiveFinal,
+    })
 
     const cp = currentCp.trim() || getDefaultCpForSubject(selectedSubject)
-    const autoNarrative = generateCompetencyNarrative(effectiveFinal, cp)
+    const autoNarrative = hasScore ? generateCompetencyNarrative(effectiveFinal, cp) : ""
 
     setGradeOverrides((prev) => ({
       ...prev,
@@ -530,7 +554,9 @@ export default function RaporPage() {
     if (!currentGrade) return
     const calculated = currentGrade.calculatedNar
     const cp = currentCp.trim() || getDefaultCpForSubject(selectedSubject)
-    const autoNarrative = generateCompetencyNarrative(calculated, cp)
+    const autoNarrative = currentGrade.hasScore
+      ? generateCompetencyNarrative(calculated, cp)
+      : ""
 
     setGradeOverrides((prev) => ({
       ...prev,
@@ -1129,16 +1155,18 @@ export default function RaporPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSyncSubjects}
-            disabled={isSyncingSubjects}
-            className="gap-2 text-xs border-emerald-600/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-          >
-            <BookOpenIcon className={cn("size-3.5", isSyncingSubjects && "animate-spin")} />
-            <span>{isSyncingSubjects ? "Menyinkronkan..." : "Sinkronkan 16 Mapel Excel"}</span>
-          </Button>
+          {isAdmin && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleSyncSubjects}
+              disabled={isSyncingSubjects}
+              className="gap-2 text-xs border-emerald-600/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+            >
+              <BookOpenIcon className={cn("size-3.5", isSyncingSubjects && "animate-spin")} />
+              <span>{isSyncingSubjects ? "Menyinkronkan..." : "Sinkronkan 16 Mapel Excel"}</span>
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -1676,25 +1704,27 @@ export default function RaporPage() {
                           </div>
                         ) : (
                           <span className="font-bold text-sm text-foreground">
-                            {g.finalScore}
+                            {g.hasScore ? g.finalScore : ""}
                           </span>
                         )}
                       </td>
                       <td className="p-2 text-center">
-                        <Badge
-                          variant={
-                            g.predicate === "A"
-                              ? "default"
-                              : g.predicate === "B"
-                                ? "secondary"
-                                : g.predicate === "C"
-                                  ? "outline"
-                                  : "destructive"
-                          }
-                          className="font-bold text-[11px]"
-                        >
-                          {g.predicate}
-                        </Badge>
+                        {g.hasScore && (
+                          <Badge
+                            variant={
+                              g.predicate === "A"
+                                ? "default"
+                                : g.predicate === "B"
+                                  ? "secondary"
+                                  : g.predicate === "C"
+                                    ? "outline"
+                                    : "destructive"
+                            }
+                            className="font-bold text-[11px]"
+                          >
+                            {g.predicate}
+                          </Badge>
+                        )}
                       </td>
                       <td className="p-1.5">
                         <div className="flex items-start gap-1">
@@ -2585,25 +2615,29 @@ export default function RaporPage() {
                     <div>
                       <span className="text-muted-foreground">Nilai Akhir:</span>{" "}
                       <span className="font-bold text-foreground">
-                        {activeNarrativeStudent.finalScore}
+                        {activeNarrativeStudent.hasScore ? activeNarrativeStudent.finalScore : "-"}
                       </span>
                     </div>
                     <div>
                       <span className="text-muted-foreground">Predikat:</span>{" "}
-                      <Badge
-                        variant={
-                          activeNarrativeStudent.predicate === "A"
-                            ? "default"
-                            : activeNarrativeStudent.predicate === "B"
-                              ? "secondary"
-                              : activeNarrativeStudent.predicate === "C"
-                                ? "outline"
-                                : "destructive"
-                        }
-                        className="font-bold text-[10px] ml-1"
-                      >
-                        {activeNarrativeStudent.predicate}
-                      </Badge>
+                      {activeNarrativeStudent.hasScore ? (
+                        <Badge
+                          variant={
+                            activeNarrativeStudent.predicate === "A"
+                              ? "default"
+                              : activeNarrativeStudent.predicate === "B"
+                                ? "secondary"
+                                : activeNarrativeStudent.predicate === "C"
+                                  ? "outline"
+                                  : "destructive"
+                          }
+                          className="font-bold text-[10px] ml-1"
+                        >
+                          {activeNarrativeStudent.predicate}
+                        </Badge>
+                      ) : (
+                        <span className="font-bold text-foreground ml-1">-</span>
+                      )}
                     </div>
                   </div>
 

@@ -6,7 +6,7 @@ import {
   getDefaultHomeroomForClass,
   normalizeClassName,
 } from "../private/helpers"
-import { getInstitutionHeader, cleanStudentName } from "../../../lib/rapor-utils"
+import { getInstitutionHeader, cleanStudentName, hasEnteredScore } from "../../../lib/rapor-utils"
 
 function resolveClassSettingHelper(
   className: string,
@@ -334,17 +334,19 @@ export const getStudentReportCard = query({
         jenisKelamin: student.jenisKelamin,
       },
       header,
-      grades: grades.map((g) => ({
-        subjectCode: g.subjectCode,
-        subjectName: subjectMap.get(g.subjectCode)?.name ?? g.subjectCode,
-        category: subjectMap.get(g.subjectCode)?.category,
-        dailyScore: g.dailyScore,
-        midtermScore: g.midtermScore,
-        finalExamScore: g.finalExamScore,
-        finalScore: g.finalScore,
-        predicate: g.predicate,
-        competencyNarrative: g.competencyNarrative,
-      })),
+      grades: grades
+        .filter((g) => hasEnteredScore(g))
+        .map((g) => ({
+          subjectCode: g.subjectCode,
+          subjectName: subjectMap.get(g.subjectCode)?.name ?? g.subjectCode,
+          category: subjectMap.get(g.subjectCode)?.category,
+          dailyScore: g.dailyScore,
+          midtermScore: g.midtermScore,
+          finalExamScore: g.finalExamScore,
+          finalScore: g.finalScore,
+          predicate: g.predicate,
+          competencyNarrative: g.competencyNarrative,
+        })),
       homeroom: homeroom ?? {
         sickDays: 0,
         permissionDays: 0,
@@ -439,17 +441,19 @@ export const getClassReportCards = query({
           jenisKelamin: student.jenisKelamin,
         },
         header,
-        grades: grades.map((g) => ({
-          subjectCode: g.subjectCode,
-          subjectName: subjectMap.get(g.subjectCode)?.name ?? g.subjectCode,
-          category: subjectMap.get(g.subjectCode)?.category,
-          dailyScore: g.dailyScore,
-          midtermScore: g.midtermScore,
-          finalExamScore: g.finalExamScore,
-          finalScore: g.finalScore,
-          predicate: g.predicate,
-          competencyNarrative: g.competencyNarrative,
-        })),
+        grades: grades
+          .filter((g) => hasEnteredScore(g))
+          .map((g) => ({
+            subjectCode: g.subjectCode,
+            subjectName: subjectMap.get(g.subjectCode)?.name ?? g.subjectCode,
+            category: subjectMap.get(g.subjectCode)?.category,
+            dailyScore: g.dailyScore,
+            midtermScore: g.midtermScore,
+            finalExamScore: g.finalExamScore,
+            finalScore: g.finalScore,
+            predicate: g.predicate,
+            competencyNarrative: g.competencyNarrative,
+          })),
         homeroom: homeroom ?? {
           sickDays: 0,
           permissionDays: 0,
