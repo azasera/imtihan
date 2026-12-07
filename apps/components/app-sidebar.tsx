@@ -3,7 +3,9 @@
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
+import { useQuery } from "convex/react"
 
+import { api } from "@/convex/_generated/api"
 import { NavMain } from "@/components/nav-main"
 import { NavSecondary } from "@/components/nav-secondary"
 import { NavUser } from "@/components/nav-user"
@@ -31,6 +33,7 @@ import {
   GraduationCapIcon,
   HelpCircleIcon,
   TrophyIcon,
+  UserCogIcon,
 } from "lucide-react"
 
 const data = {
@@ -128,7 +131,20 @@ function getInitials(name?: string, email?: string) {
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: session, isPending, error } = authClient.useSession()
+  const currentUser = useQuery(api.users.public.queries.getCurrentUser)
   const sessionUser = session?.user
+
+  const navMain = React.useMemo(() => {
+    if (currentUser?.role !== "admin") return data.navMain
+    return [
+      ...data.navMain,
+      {
+        title: "Manajemen Pengguna",
+        url: "/pengguna",
+        icon: <UserCogIcon />,
+      },
+    ]
+  }, [currentUser?.role])
 
   const accountName = normalizeText(sessionUser?.name)
   const email = normalizeText(sessionUser?.email)
@@ -166,7 +182,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={data.navMain} />
+        <NavMain items={navMain} />
         <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>

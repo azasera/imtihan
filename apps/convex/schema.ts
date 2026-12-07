@@ -2,6 +2,22 @@ import { defineSchema, defineTable } from "convex/server"
 import { v } from "convex/values"
 
 export default defineSchema({
+  // Peran pengguna aplikasi, dipetakan lewat email akun Better Auth.
+  // Baris hanya ditulis saat peran berbeda dari bawaan (pengajar) atau saat
+  // administrator dibuat, sehingga akun SiPAKSa lama tetap otomatis berperan guru.
+  appUsers: defineTable({
+    email: v.string(), // huruf kecil semua agar pencocokan stabil
+    name: v.optional(v.string()),
+    role: v.union(v.literal("admin"), v.literal("guru")),
+    authUserId: v.optional(v.string()), // id pengguna Better Auth bila sudah diketahui
+    createdBy: v.optional(v.string()), // email administrator pembuat/pemberi peran
+    updatedBy: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_email", ["email"])
+    .index("by_role", ["role"]),
+
   // Mata Pelajaran / Subjects
   subjects: defineTable({
     code: v.string(), // misal "PAI", "BINDO", "AQIDAH", "FIQIH"

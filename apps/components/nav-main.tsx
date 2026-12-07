@@ -46,6 +46,10 @@ const SECTIONS: NavSection[] = [
     label: "Data & Gerbang",
     urls: ["/santri", "/ujian"],
   },
+  {
+    label: "Administrasi",
+    urls: ["/pengguna"],
+  },
 ]
 
 export function NavMain({

@@ -15,6 +15,7 @@ const ANONYMOUS_ALLOWED = new Set([
   "students/public/queries:lookupStudent",
   "students/public/queries:getClassesByLembaga",
   "bank/public/queries:listSubjects",
+  "users/public/queries:checkAccountExists",
   "examSession/public/queries:verifySessionToken",
   "examSession/public/queries:getStudentExamSheet",
   "examSession/public/mutations:enterExamSession",
@@ -95,7 +96,10 @@ function scanPublicFunctions(code: string, fileLabel: string): PublicFn[] {
     const [, name, kind] = match
     const openBraceIndex = match.index + match[0].length - 1
     const body = functionBody(code, openBraceIndex)
-    const authenticated = /\bctx\.auth\b/.test(body) || /\brequireAuthenticatedUser\(/.test(body)
+    const authenticated =
+      /\bctx\.auth\b/.test(body) ||
+      /\brequireAuthenticatedUser\(/.test(body) ||
+      /\brequireAdmin\(/.test(body)
     found.push({ key: `${fileLabel}:${name}`, file: fileLabel, name, kind, authenticated })
   }
   return found
@@ -147,15 +151,23 @@ describe("Convex public function authentication policy", () => {
           return ctx.db.query("questionBanks").collect()
         },
       })
+      export const purgeUsers = mutation({
+        args: {},
+        handler: async (ctx) => {
+          const admin = await requireAdmin(ctx)
+          return ctx.db.query("appUsers").collect()
+        },
+      })
     `
     const fns = scanPublicFunctions(codeOnly(fixture), "fixture")
-    assert.equal(fns.length, 3)
+    assert.equal(fns.length, 4)
     assert.deepEqual(
       fns.map((fn) => [fn.key, fn.authenticated]),
       [
         ["fixture:dropTables", false],
         ["fixture:listSafe", true],
         ["fixture:listBanks", true],
+        ["fixture:purgeUsers", true],
       ]
     )
   })

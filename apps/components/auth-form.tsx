@@ -2,11 +2,14 @@
 
 import { FormEvent, useState } from "react"
 import { useRouter } from "next/navigation"
+import { useConvex } from "convex/react"
 
+import { api } from "@/convex/_generated/api"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { authClient } from "@/lib/auth-client"
+import { describeLoginFailure } from "@/lib/login-error-message"
 
 type AuthMode = "login" | "signup"
 type PendingAction = "credentials" | "google" | null
@@ -23,6 +26,7 @@ export function AuthForm({
   mode: AuthMode
 }) {
   const router = useRouter()
+  const convex = useConvex()
   const [pendingAction, setPendingAction] = useState<PendingAction>(null)
   const [error, setError] = useState<string | null>(null)
   const isPending = pendingAction !== null
@@ -40,13 +44,11 @@ export function AuthForm({
       })
 
       if (result.error) {
-        setError(
-          "Google authentication could not be started. Please try again."
-        )
+        setError("Autentikasi Google tidak dapat dimulai. Silakan coba lagi.")
         setPendingAction(null)
       }
     } catch {
-      setError("Google authentication could not be started. Please try again.")
+      setError("Autentikasi Google tidak dapat dimulai. Silakan coba lagi.")
       setPendingAction(null)
     }
   }
@@ -67,8 +69,8 @@ export function AuthForm({
     ) {
       setError(
         mode === "signup"
-          ? "Enter your name, a valid email address, and a password of at least 8 characters."
-          : "Enter your email address and password (at least 8 characters)."
+          ? "Isi nama, alamat email yang valid, dan kata sandi minimal 8 karakter."
+          : "Isi alamat email dan kata sandi (minimal 8 karakter)."
       )
       return
     }
@@ -92,11 +94,21 @@ export function AuthForm({
             })
 
       if (result.error) {
-        setError(
-          mode === "signup"
-            ? "That account could not be created. Check the details and try again."
-            : "Those credentials could not be verified. Check the details and try again."
-        )
+        if (mode === "signup") {
+          setError("Akun tidak dapat dibuat. Periksa kembali data yang diisi.")
+        } else {
+          let accountExists: boolean | null = null
+          try {
+            const check = await convex.query(
+              api.users.public.queries.checkAccountExists,
+              { email }
+            )
+            accountExists = check.exists
+          } catch {
+            accountExists = null
+          }
+          setError(describeLoginFailure(accountExists))
+        }
         setPendingAction(null)
         return
       }
@@ -104,7 +116,7 @@ export function AuthForm({
       router.replace(ACCOUNT_PATH)
       router.refresh()
     } catch {
-      setError("Authentication is temporarily unavailable. Please try again.")
+      setError("Layanan masuk sedang tidak tersedia. Silakan coba lagi.")
       setPendingAction(null)
     }
   }
@@ -120,8 +132,8 @@ export function AuthForm({
           variant="outline"
         >
           {pendingAction === "google"
-            ? "Connecting to Google…"
-            : "Continue with Google"}
+            ? "Menghubungkan ke Google…"
+            : "Lanjutkan dengan Google"}
         </Button>
       ) : null}
 
@@ -130,7 +142,7 @@ export function AuthForm({
           {googleEnabled ? (
             <div className="flex items-center gap-3 text-[11px] tracking-wider text-muted-foreground uppercase">
               <span className="h-px flex-1 bg-border" />
-              or use email
+              atau gunakan email
               <span className="h-px flex-1 bg-border" />
             </div>
           ) : null}
@@ -138,7 +150,7 @@ export function AuthForm({
           <form className="space-y-3" onSubmit={handleCredentials}>
             {mode === "signup" ? (
               <div className="space-y-1.5">
-                <Label htmlFor="name">Name</Label>
+                <Label htmlFor="name">Nama Lengkap</Label>
                 <Input
                   autoComplete="name"
                   disabled={isPending}
@@ -163,7 +175,7 @@ export function AuthForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password">Kata Sandi</Label>
               <Input
                 autoComplete={
                   mode === "signup" ? "new-password" : "current-password"
@@ -180,11 +192,11 @@ export function AuthForm({
             <Button className="w-full" disabled={isPending} type="submit">
               {pendingAction === "credentials"
                 ? mode === "signup"
-                  ? "Creating account…"
-                  : "Signing in…"
+                  ? "Membuat akun…"
+                  : "Sedang masuk…"
                 : mode === "signup"
-                  ? "Create account"
-                  : "Sign in with email"}
+                  ? "Buat akun"
+                  : "Masuk dengan email"}
             </Button>
           </form>
         </>

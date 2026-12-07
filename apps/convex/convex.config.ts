@@ -11,6 +11,8 @@ const app = defineApp({
     GOOGLE_CLIENT_SECRET: v.optional(v.string()),
     EMAIL_PASSWORD_AUTH_ENABLED: v.optional(v.string()),
     E2E_EMAIL_PASSWORD_AUTH_ENABLED: v.optional(v.string()),
+    // Daftar email administrator (dipisah koma) sebagai jalur darurat.
+    ADMIN_EMAILS: v.optional(v.string()),
   },
 })
 
