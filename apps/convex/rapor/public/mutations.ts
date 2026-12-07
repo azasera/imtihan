@@ -145,6 +145,9 @@ export const saveSubjectGrades = mutation({
         finalScore: v.optional(v.number()),
         predicate: v.optional(v.string()),
         competencyNarrative: v.optional(v.string()),
+        // Field turunan UI; diabaikan handler, diterima agar bundel lama tidak ditolak.
+        calculatedNar: v.optional(v.number()),
+        isManualFinalScore: v.optional(v.boolean()),
       })
     ),
   },

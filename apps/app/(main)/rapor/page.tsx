@@ -698,7 +698,23 @@ export default function RaporPage() {
   ) => {
     const gradesToSave = editableGrades.map((g) => {
       const importedRow = results.find((r) => r.santriId === g.santriId)
-      if (!importedRow) return g
+      if (!importedRow) {
+        return {
+          santriId: g.santriId,
+          nisn: g.nisn || "-",
+          studentName: g.studentName,
+          institution: g.institution || "SMPITA",
+          dailyScore: g.dailyScore,
+          taskScore: g.taskScore,
+          dailyAssessments: g.dailyAssessments,
+          midtermScore: g.midtermScore,
+          finalExamScore: g.finalExamScore,
+          attitudeScore: g.attitudeScore,
+          finalScore: g.finalScore,
+          predicate: g.predicate,
+          competencyNarrative: g.competencyNarrative || "",
+        }
+      }
 
       let newDaily = g.dailyScore
       let newMidterm = g.midtermScore
