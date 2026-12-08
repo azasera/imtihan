@@ -301,7 +301,9 @@ export const addMemberToGroup = mutation({
   args: {
     groupId: v.id("extracurricularGroups"),
     santriId: v.string(),
-    score: v.optional(v.union(v.literal("A"), v.literal("B"), v.literal("C"))),
+    score: v.optional(
+      v.union(v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D"))
+    ),
     description: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -331,8 +333,11 @@ export const addMemberToGroup = mutation({
       )
       .first()
 
-    const score = args.score || "A"
-    const desc = args.description || getExtracurricularNarrative(group.name, score)
+    const score = args.score || group.defaultScore || "A"
+    const desc =
+      args.description ||
+      group.defaultDescription ||
+      getExtracurricularNarrative(group.name, score)
 
     let enrollmentId = existing?._id
 
@@ -506,7 +511,7 @@ export const transferMemberGroup = mutation({
 export const updateMemberAssessment = mutation({
   args: {
     enrollmentId: v.id("extracurricularEnrollments"),
-    score: v.union(v.literal("A"), v.literal("B"), v.literal("C")),
+    score: v.union(v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D")),
     description: v.string(),
   },
   handler: async (ctx, args) => {
@@ -549,6 +554,10 @@ export const updateGroupCoach = mutation({
     coachName: v.optional(v.string()),
     coachNiy: v.optional(v.string()),
     description: v.optional(v.string()),
+    defaultScore: v.optional(
+      v.union(v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D"))
+    ),
+    defaultDescription: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity()
@@ -573,11 +582,70 @@ export const updateGroupCoach = mutation({
       coachName: coachName || undefined,
       coachNiy: args.coachNiy !== undefined ? args.coachNiy.trim() || undefined : group.coachNiy,
       description: args.description !== undefined ? args.description.trim() || undefined : group.description,
+      defaultScore: args.defaultScore !== undefined ? args.defaultScore : group.defaultScore,
+      defaultDescription:
+        args.defaultDescription !== undefined
+          ? args.defaultDescription.trim() || undefined
+          : group.defaultDescription,
       updatedBy: userName,
       updatedAt: now,
     })
 
     return { success: true }
+  },
+})
+
+export const applyGroupAssessmentToAllMembers = mutation({
+  args: {
+    groupId: v.id("extracurricularGroups"),
+    score: v.union(v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D")),
+    description: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity()
+    const userName = identity?.name || "Pengajar/Pembina Ekskul"
+    const group = await ctx.db.get(args.groupId)
+    if (!group) throw new Error("Kelompok ekskul tidak ditemukan.")
+
+    const enrollments = await ctx.db
+      .query("extracurricularEnrollments")
+      .withIndex("by_group_and_status", (q) =>
+        q.eq("groupId", args.groupId).eq("status", "active")
+      )
+      .collect()
+
+    const description =
+      args.description?.trim() || getExtracurricularNarrative(group.name, args.score)
+    const now = Date.now()
+    const santriIds = new Set<string>()
+
+    for (const enrollment of enrollments) {
+      await ctx.db.patch(enrollment._id, {
+        score: args.score,
+        description,
+        updatedBy: userName,
+        updatedAt: now,
+      })
+      santriIds.add(enrollment.santriId)
+    }
+
+    for (const santriId of santriIds) {
+      await syncSantriExtracurricularsToHomeroom(ctx, {
+        santriId,
+        academicYear: group.academicYear,
+        semester: group.semester,
+        updatedBy: userName,
+      })
+    }
+
+    await ctx.db.patch(group._id, {
+      defaultScore: args.score,
+      defaultDescription: description,
+      updatedBy: userName,
+      updatedAt: now,
+    })
+
+    return { success: true, updatedCount: enrollments.length }
   },
 })
 

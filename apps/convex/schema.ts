@@ -358,6 +358,10 @@ export default defineSchema({
       v.union(v.literal("all"), v.literal("ikhwan"), v.literal("akhwat"))
     ),
     description: v.optional(v.string()),
+    defaultScore: v.optional(
+      v.union(v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D"))
+    ),
+    defaultDescription: v.optional(v.string()),
     isActive: v.boolean(),
     academicYear: v.string(),
     semester: v.union(v.literal(1), v.literal(2)),
@@ -383,7 +387,7 @@ export default defineSchema({
     ),
     academicYear: v.string(),
     semester: v.union(v.literal(1), v.literal(2)),
-    score: v.union(v.literal("A"), v.literal("B"), v.literal("C")),
+    score: v.union(v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D")),
     description: v.string(),
     status: v.union(v.literal("active"), v.literal("transferred"), v.literal("dropped")),
     transferredToGroupCode: v.optional(v.string()),

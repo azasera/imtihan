@@ -32,6 +32,7 @@ import { toast } from "sonner"
 
 import {
   type ExtracurricularItem,
+  type ExtracurricularPredicate,
   EXTRACURRICULAR_PREDICATES,
   OFFICIAL_EXTRACURRICULARS,
   getExtracurricularNarrative,
@@ -428,7 +429,7 @@ export default function RaporPage() {
         setExtracurriculars(
           singleReport.homeroom.extracurriculars.map((e) => ({
             name: e.name,
-            score: (e.score as "A" | "B" | "C") || "A",
+            score: (e.score as ExtracurricularPredicate) || "A",
             description: e.description || getExtracurricularNarrative(e.name, e.score || "A"),
           }))
         )
@@ -889,7 +890,7 @@ export default function RaporPage() {
     }
   }
 
-  const handleEkskulScoreChange = (index: number, newScore: "A" | "B" | "C") => {
+  const handleEkskulScoreChange = (index: number, newScore: ExtracurricularPredicate) => {
     const updated = [...extracurriculars]
     const current = updated[index]
     if (!current) return
@@ -1939,7 +1940,9 @@ export default function RaporPage() {
                             ? "Baik"
                             : ekskul.score === "C"
                               ? "Cukup"
-                              : "-"
+                              : ekskul.score === "D"
+                                ? "Kurang"
+                                : "-"
 
                       return (
                         <div
@@ -1972,7 +1975,9 @@ export default function RaporPage() {
                                     ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
                                     : ekskul.score === "B"
                                       ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
-                                      : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                      : ekskul.score === "C"
+                                        ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                        : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
                                 )}
                               >
                                 {ekskul.score} ({scoreLabel})

@@ -23,12 +23,13 @@ const __dirname = path.dirname(__filename)
 const APPS_ROOT = path.resolve(__dirname, "..")
 
 describe("Fitur Pengelolaan & Penilaian Ekstrakurikuler Rapor", () => {
-  it("memverifikasi pilihan predikat adalah A, B, dan C secara lengkap", () => {
+  it("memverifikasi pilihan predikat adalah A, B, C, dan D secara lengkap", () => {
     const values = EXTRACURRICULAR_PREDICATES.map((p) => p.value)
-    assert.deepEqual(values, ["A", "B", "C"])
+    assert.deepEqual(values, ["A", "B", "C", "D"])
     assert.equal(EXTRACURRICULAR_PREDICATES[0].label, "A (Sangat Baik)")
     assert.equal(EXTRACURRICULAR_PREDICATES[1].label, "B (Baik)")
     assert.equal(EXTRACURRICULAR_PREDICATES[2].label, "C (Cukup)")
+    assert.equal(EXTRACURRICULAR_PREDICATES[3].label, "D (Kurang)")
   })
 
   it("memverifikasi ekskul wajib Rohis dan cabang-cabang ekskul pilihan terdaftar", () => {
@@ -56,18 +57,24 @@ describe("Fitur Pengelolaan & Penilaian Ekstrakurikuler Rapor", () => {
     }
   })
 
-  it("memverifikasi generator narasi menghasilkan deskripsi berbeda dan bermakna untuk predikat A, B, dan C", () => {
-    for (const [name, def] of Object.entries(OFFICIAL_EXTRACURRICULARS)) {
+  it("memverifikasi generator narasi menghasilkan deskripsi berbeda dan bermakna untuk predikat A, B, C, dan D", () => {
+    for (const name of Object.keys(OFFICIAL_EXTRACURRICULARS)) {
       const narA = getExtracurricularNarrative(name, "A")
       const narB = getExtracurricularNarrative(name, "B")
       const narC = getExtracurricularNarrative(name, "C")
+      const narD = getExtracurricularNarrative(name, "D")
 
       assert.ok(narA.length > 20, `Narasi A untuk ${name} harus memadai`)
       assert.ok(narB.length > 20, `Narasi B untuk ${name} harus memadai`)
       assert.ok(narC.length > 20, `Narasi C untuk ${name} harus memadai`)
+      assert.ok(narD.length > 20, `Narasi D untuk ${name} harus memadai`)
 
-      assert.notEqual(narA, narB, `Narasi A dan B untuk ${name} tidak boleh sama`)
-      assert.notEqual(narB, narC, `Narasi B dan C untuk ${name} tidak boleh sama`)
+      const narratives = new Set([narA, narB, narC, narD])
+      assert.equal(
+        narratives.size,
+        4,
+        `Narasi A-D untuk ${name} harus saling berbeda`
+      )
     }
   })
 

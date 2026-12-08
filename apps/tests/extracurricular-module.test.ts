@@ -157,4 +157,115 @@ describe("Modul Terpusat Manajemen Kelompok & Anggota Ekstrakurikuler", () => {
     assert.match(pageSource, /Daftar Cabang Ekstrakurikuler/)
     assert.match(pageSource, /group\.memberCount/)
   })
+
+  it("memverifikasi pengaturan predikat dan deskripsi massal per kelompok ekstrakurikuler", () => {
+    const schemaSource = fs.readFileSync(
+      path.join(APPS_ROOT, "convex/schema.ts"),
+      "utf8"
+    )
+    const mutationsSource = fs.readFileSync(
+      path.join(APPS_ROOT, "convex/extracurricular/public/mutations.ts"),
+      "utf8"
+    )
+    const modalSource = fs.readFileSync(
+      path.join(APPS_ROOT, "components/ekstrakurikuler/EditCoachModal.tsx"),
+      "utf8"
+    )
+    const addMemberSource = fs.readFileSync(
+      path.join(APPS_ROOT, "components/ekstrakurikuler/AddMemberModal.tsx"),
+      "utf8"
+    )
+
+    // Kelompok menyimpan default predikat & deskripsi capaian
+    assert.match(schemaSource, /defaultScore:\s*v\.optional\(\s*v\.union/)
+    assert.match(schemaSource, /defaultDescription:\s*v\.optional\(v\.string\(\)\)/)
+
+    // Mutasi massal menerapkan nilai ke seluruh anggota aktif lalu menyinkronkan rapor
+    assert.match(mutationsSource, /export const applyGroupAssessmentToAllMembers/)
+    assert.match(mutationsSource, /by_group_and_status/)
+    assert.match(mutationsSource, /defaultDescription:\s*description/)
+    assert.match(mutationsSource, /syncSantriExtracurricularsToHomeroom/)
+
+    // Santri baru mewarisi default predikat/deskripsi kelompok
+    assert.match(mutationsSource, /group\.defaultScore/)
+    assert.match(mutationsSource, /group\.defaultDescription/)
+
+    // Dialog pengaturan pembina memuat kontrol predikat, deskripsi, dan opsi terapkan massal
+    assert.match(modalSource, /Predikat & Deskripsi Capaian Rapor/)
+    assert.match(modalSource, /applyGroupAssessmentToAllMembers/)
+    assert.match(modalSource, /applyToAllMembers/)
+    assert.match(modalSource, /EXTRACURRICULAR_PREDICATES/)
+    assert.match(addMemberSource, /group\?\.defaultScore/)
+    assert.match(addMemberSource, /group\.defaultDescription/)
+  })
+
+  it("memverifikasi edit deskripsi capaian per santri tersedia dan mempertahankan deskripsi kustom", () => {
+    const pageSource = fs.readFileSync(
+      path.join(APPS_ROOT, "app/(main)/ekstrakurikuler/page.tsx"),
+      "utf8"
+    )
+    const modalSource = fs.readFileSync(
+      path.join(APPS_ROOT, "components/ekstrakurikuler/EditMemberAssessmentModal.tsx"),
+      "utf8"
+    )
+    const constantsSource = fs.readFileSync(
+      path.join(APPS_ROOT, "lib/extracurricular-constants.ts"),
+      "utf8"
+    )
+
+    // Helper mendeteksi deskripsi otomatis (narasi predikat / template kelompok)
+    assert.match(constantsSource, /export function isAutoExtracurricularDescription/)
+    assert.match(modalSource, /isAutoExtracurricularDescription/)
+
+    // Dialog per santri memakai mutasi penilaian yang sudah ada
+    assert.match(modalSource, /export function EditMemberAssessmentModal/)
+    assert.match(modalSource, /api\.extracurricular\.public\.mutations\.updateMemberAssessment/)
+    assert.match(modalSource, /Gunakan narasi otomatis/)
+    assert.match(modalSource, /EXTRACURRICULAR_PREDICATES/)
+
+    // Halaman membuka dialog dari aksi baris dan menjaga deskripsi kustom saat predikat diubah
+    assert.match(pageSource, /EditMemberAssessmentModal/)
+    assert.match(pageSource, /setEditingMember/)
+    assert.match(pageSource, /isAutoExtracurricularDescription/)
+    assert.match(pageSource, /deskripsi kustom dipertahankan/)
+  })
+
+  it("memverifikasi predikat D didukung konstanta, skema, dan mutasi ekstrakurikuler", () => {
+    const constantsSource = fs.readFileSync(
+      path.join(APPS_ROOT, "lib/extracurricular-constants.ts"),
+      "utf8"
+    )
+    const schemaSource = fs.readFileSync(
+      path.join(APPS_ROOT, "convex/schema.ts"),
+      "utf8"
+    )
+    const mutationsSource = fs.readFileSync(
+      path.join(APPS_ROOT, "convex/extracurricular/public/mutations.ts"),
+      "utf8"
+    )
+
+    // Pilihan predikat berakhir di D (Kurang)
+    assert.match(constantsSource, /value: "D", label: "D \(Kurang\)"/)
+    assert.match(
+      constantsSource,
+      /export type ExtracurricularPredicate = "A" \| "B" \| "C" \| "D"/
+    )
+
+    // Skema menerima D untuk nilai santri dan default kelompok
+    assert.match(
+      schemaSource,
+      /defaultScore: v\.optional\(\s*v\.union\(v\.literal\("A"\), v\.literal\("B"\), v\.literal\("C"\), v\.literal\("D"\)\)\s*\)/
+    )
+    assert.match(
+      schemaSource,
+      /score: v\.union\(v\.literal\("A"\), v\.literal\("B"\), v\.literal\("C"\), v\.literal\("D"\)\)/
+    )
+
+    // Seluruh mutasi penilaian menerima D
+    const scoreUnions =
+      mutationsSource.match(
+        /v\.union\(v\.literal\("A"\), v\.literal\("B"\), v\.literal\("C"\), v\.literal\("D"\)\)/g
+      ) || []
+    assert.ok(scoreUnions.length >= 4, "Semua mutasi penilaian harus menerima predikat D")
+  })
 })

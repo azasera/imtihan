@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
 import { toast } from "sonner"
 import {
   UserCheckIcon,
@@ -34,7 +35,13 @@ import {
   Edit2Icon,
   ListFilterIcon,
   ShieldIcon,
+  AwardIcon,
 } from "lucide-react"
+import {
+  type ExtracurricularPredicate,
+  EXTRACURRICULAR_PREDICATES,
+  getExtracurricularNarrative,
+} from "@/lib/extracurricular-constants"
 import {
   DEFAULT_TEACHERS,
   fetchTeachersFromSipaksa,
@@ -55,6 +62,9 @@ interface EditCoachModalProps {
     coaches?: CoachItem[]
     coachName?: string
     description?: string
+    defaultScore?: ExtracurricularPredicate
+    defaultDescription?: string
+    memberCount?: number
   } | null
 }
 
@@ -69,6 +79,9 @@ const ROLE_PRESETS = [
 export function EditCoachModal({ isOpen, onClose, group }: EditCoachModalProps) {
   const [coaches, setCoaches] = React.useState<CoachItem[]>([])
   const [description, setDescription] = React.useState("")
+  const [assessmentScore, setAssessmentScore] = React.useState<ExtracurricularPredicate>("A")
+  const [assessmentDescription, setAssessmentDescription] = React.useState("")
+  const [applyToAllMembers, setApplyToAllMembers] = React.useState(false)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [teachers, setTeachers] = React.useState<Teacher[]>(DEFAULT_TEACHERS)
 
@@ -80,6 +93,9 @@ export function EditCoachModal({ isOpen, onClose, group }: EditCoachModalProps) 
 
   const updateCoachMutation = useMutation(
     api.extracurricular.public.mutations.updateGroupCoach
+  )
+  const applyAssessmentMutation = useMutation(
+    api.extracurricular.public.mutations.applyGroupAssessmentToAllMembers
   )
 
   // Ambil daftar guru resmi dari SiPAKSa secara asinkron dengan fallback DEFAULT_TEACHERS
@@ -105,6 +121,9 @@ export function EditCoachModal({ isOpen, onClose, group }: EditCoachModalProps) 
         setCoaches([])
       }
       setDescription(group.description || "")
+      setAssessmentScore(group.defaultScore ?? "A")
+      setAssessmentDescription(group.defaultDescription || "")
+      setApplyToAllMembers(false)
       setSelectedTeacherName("")
       setManualCoachName("")
       setCoachRole("")
@@ -150,7 +169,7 @@ export function EditCoachModal({ isOpen, onClose, group }: EditCoachModalProps) 
     setIsSubmitting(true)
 
     // Sertakan otomatis nama pembina jika masih berada di input tetapi belum sempat diklik "Tambahkan"
-    let finalCoaches = [...coaches]
+    const finalCoaches = [...coaches]
     const pendingName = isManualInput ? manualCoachName.trim() : selectedTeacherName.trim()
     if (pendingName && !finalCoaches.some((c) => c.name.toLowerCase() === pendingName.toLowerCase())) {
       finalCoaches.push({
@@ -167,8 +186,29 @@ export function EditCoachModal({ isOpen, onClose, group }: EditCoachModalProps) 
           role: c.role?.trim() || undefined,
         })),
         description: description.trim() || undefined,
+        defaultScore: assessmentScore,
+        defaultDescription: assessmentDescription.trim() || undefined,
       })
-      toast.success(`Berhasil memperbarui pembina ${group.name}`)
+
+      let appliedCount = 0
+      if (applyToAllMembers) {
+        const result = await applyAssessmentMutation({
+          groupId: group._id,
+          score: assessmentScore,
+          description: assessmentDescription.trim() || undefined,
+        })
+        appliedCount = result.updatedCount
+      }
+
+      if (!applyToAllMembers) {
+        toast.success(`Pengaturan ${group.name} berhasil disimpan`)
+      } else if (appliedCount > 0) {
+        toast.success(
+          `Predikat ${assessmentScore} dan deskripsinya diterapkan ke ${appliedCount} santri ${group.name}`
+        )
+      } else {
+        toast.success(`Pengaturan ${group.name} tersimpan. Belum ada santri untuk diterapkan.`)
+      }
       onClose()
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal memperbarui data pembina"
@@ -389,6 +429,78 @@ export function EditCoachModal({ isOpen, onClose, group }: EditCoachModalProps) 
               onChange={(e) => setDescription(e.target.value)}
               className="text-xs resize-none leading-relaxed"
             />
+          </div>
+
+          {/* Predikat & Deskripsi Capaian Rapor untuk Seluruh Santri */}
+          <div className="rounded-lg border p-3 bg-muted/20 space-y-3">
+            <div className="flex items-center justify-between gap-1 flex-wrap">
+              <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <AwardIcon className="size-3.5 text-primary shrink-0" />
+                Predikat & Deskripsi Capaian Rapor
+              </span>
+              {typeof group.memberCount === "number" && (
+                <span className="text-[11px] text-muted-foreground">
+                  {group.memberCount} santri aktif
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="space-y-1">
+                <Label
+                  htmlFor="group-predikat"
+                  className="text-[11px] text-muted-foreground font-medium"
+                >
+                  Predikat
+                </Label>
+                <select
+                  id="group-predikat"
+                  aria-label="Predikat untuk semua santri"
+                  value={assessmentScore}
+                  onChange={(e) => setAssessmentScore(e.target.value as ExtracurricularPredicate)}
+                  className="h-8 w-full px-2 border rounded font-semibold text-xs bg-background text-foreground"
+                >
+                  {EXTRACURRICULAR_PREDICATES.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2 space-y-1">
+                <Label
+                  htmlFor="group-narrative"
+                  className="text-[11px] text-muted-foreground font-medium"
+                >
+                  Deskripsi Capaian untuk Semua Santri
+                </Label>
+                <Textarea
+                  id="group-narrative"
+                  rows={2}
+                  placeholder={getExtracurricularNarrative(group.name, assessmentScore)}
+                  value={assessmentDescription}
+                  onChange={(e) => setAssessmentDescription(e.target.value)}
+                  className="text-xs resize-none leading-relaxed"
+                />
+              </div>
+            </div>
+
+            <label
+              htmlFor="apply-all"
+              className="flex items-start gap-2 text-[11px] text-muted-foreground leading-relaxed cursor-pointer"
+            >
+              <Checkbox
+                id="apply-all"
+                checked={applyToAllMembers}
+                onCheckedChange={(checked) => setApplyToAllMembers(checked === true)}
+                className="mt-0.5 size-3.5 shrink-0"
+              />
+              <span>
+                Terapkan predikat dan deskripsi ini ke semua santri di kelompok ini saat menyimpan.
+                Kosongkan deskripsi untuk memakai narasi otomatis.
+              </span>
+            </label>
           </div>
 
           <DialogFooter className="flex flex-col-reverse sm:flex-row gap-2 pt-2 border-t">

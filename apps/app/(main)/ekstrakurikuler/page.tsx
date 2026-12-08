@@ -38,11 +38,14 @@ import {
   CheckCircle2Icon,
   SparklesIcon,
   PlusIcon,
+  PencilIcon,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
+  type ExtracurricularPredicate,
   EXTRACURRICULAR_PREDICATES,
   getExtracurricularNarrative,
+  isAutoExtracurricularDescription,
   OFFICIAL_CLASSES,
   formatClassDisplay,
 } from "@/lib/extracurricular-constants"
@@ -51,6 +54,7 @@ import { EditCoachModal } from "@/components/ekstrakurikuler/EditCoachModal"
 import { AddMemberModal } from "@/components/ekstrakurikuler/AddMemberModal"
 import { TransferMemberModal } from "@/components/ekstrakurikuler/TransferMemberModal"
 import { CreateGroupModal } from "@/components/ekstrakurikuler/CreateGroupModal"
+import { EditMemberAssessmentModal } from "@/components/ekstrakurikuler/EditMemberAssessmentModal"
 
 export default function EkstrakurikulerPage() {
   const [selectedGroupId, setSelectedGroupId] = React.useState<Id<"extracurricularGroups"> | null>(null)
@@ -71,6 +75,16 @@ export default function EkstrakurikulerPage() {
     academicYear: string
     semester: 1 | 2
     gender?: string
+  } | null>(null)
+  const [editingMember, setEditingMember] = React.useState<{
+    _id: Id<"extracurricularEnrollments">
+    studentName: string
+    className: string
+    score: ExtracurricularPredicate
+    description: string
+    groupName: string
+    groupDescription?: string
+    groupDefaultDescription?: string
   } | null>(null)
 
   const [isSyncingInitial, setIsSyncingInitial] = React.useState(false)
@@ -128,18 +142,33 @@ export default function EkstrakurikulerPage() {
 
   // Handle Ubah Predikat Langsung
   const handleScoreChange = async (
-    enrollmentId: Id<"extracurricularEnrollments">,
-    newScore: "A" | "B" | "C",
-    groupName: string
+    member: {
+      _id: Id<"extracurricularEnrollments">
+      score: ExtracurricularPredicate
+      description: string
+    },
+    newScore: ExtracurricularPredicate,
+    group: { name: string; description?: string; defaultDescription?: string }
   ) => {
     try {
-      const newDesc = getExtracurricularNarrative(groupName, newScore)
+      const isDescriptionAuto = isAutoExtracurricularDescription(
+        member.description,
+        group.name,
+        [group.description, group.defaultDescription]
+      )
+
       await updateAssessmentMutation({
-        enrollmentId,
+        enrollmentId: member._id,
         score: newScore,
-        description: newDesc,
+        description: isDescriptionAuto
+          ? getExtracurricularNarrative(group.name, newScore)
+          : member.description,
       })
-      toast.success(`Predikat diperbarui menjadi ${newScore}`)
+      toast.success(
+        isDescriptionAuto
+          ? `Predikat diperbarui menjadi ${newScore}`
+          : `Predikat diperbarui menjadi ${newScore}, deskripsi kustom dipertahankan`
+      )
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal memperbarui nilai"
       toast.error(msg)
@@ -521,9 +550,9 @@ export default function EkstrakurikulerPage() {
                                 value={member.score}
                                 onChange={(e) =>
                                   handleScoreChange(
-                                    member._id,
-                                    e.target.value as "A" | "B" | "C",
-                                    selectedGroup.name
+                                    member,
+                                    e.target.value as ExtracurricularPredicate,
+                                    selectedGroup
                                   )
                                 }
                                 className="h-7 w-28 px-1.5 border rounded font-semibold text-xs bg-background text-foreground"
@@ -537,7 +566,30 @@ export default function EkstrakurikulerPage() {
                             </TableCell>
 
                             <TableCell className="text-[11px] text-muted-foreground leading-relaxed">
-                              {member.description}
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="flex-1">{member.description}</p>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() =>
+                                    setEditingMember({
+                                      _id: member._id,
+                                      studentName: member.studentName,
+                                      className: member.className,
+                                      score: member.score,
+                                      description: member.description,
+                                      groupName: selectedGroup.name,
+                                      groupDescription: selectedGroup.description,
+                                      groupDefaultDescription: selectedGroup.defaultDescription,
+                                    })
+                                  }
+                                  title="Ubah predikat & deskripsi santri ini"
+                                  aria-label={`Ubah capaian ${member.studentName}`}
+                                  className="size-6 p-0 shrink-0 text-muted-foreground hover:text-foreground"
+                                >
+                                  <PencilIcon className="size-3.5" />
+                                </Button>
+                              </div>
                             </TableCell>
 
                             <TableCell className="text-center">
@@ -631,6 +683,17 @@ export default function EkstrakurikulerPage() {
         onClose={() => setTransferringMember(null)}
         member={transferringMember}
       />
+
+      {editingMember && (
+        <EditMemberAssessmentModal
+          key={editingMember._id}
+          member={editingMember}
+          groupName={editingMember.groupName}
+          groupDescription={editingMember.groupDescription}
+          groupDefaultDescription={editingMember.groupDefaultDescription}
+          onClose={() => setEditingMember(null)}
+        />
+      )}
     </div>
   )
 }

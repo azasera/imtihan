@@ -24,6 +24,7 @@ import {
   CheckIcon,
 } from "lucide-react"
 import {
+  type ExtracurricularPredicate,
   EXTRACURRICULAR_PREDICATES,
   getExtracurricularNarrative,
   OFFICIAL_CLASSES,
@@ -37,6 +38,8 @@ interface AddMemberModalProps {
     _id: Id<"extracurricularGroups">
     name: string
     genderRestriction?: "all" | "ikhwan" | "akhwat"
+    defaultScore?: ExtracurricularPredicate
+    defaultDescription?: string
   } | null
 }
 
@@ -44,7 +47,7 @@ export function AddMemberModal({ isOpen, onClose, group }: AddMemberModalProps) 
   const [search, setSearch] = React.useState("")
   const [selectedClass, setSelectedClass] = React.useState("ALL")
   const [selectedSantriId, setSelectedSantriId] = React.useState<string | null>(null)
-  const [score, setScore] = React.useState<"A" | "B" | "C">("A")
+  const [score, setScore] = React.useState<ExtracurricularPredicate>("A")
   const [isSubmitting, setIsSubmitting] = React.useState(false)
 
   const availableStudents = useQuery(
@@ -69,11 +72,17 @@ export function AddMemberModal({ isOpen, onClose, group }: AddMemberModalProps) 
       setSearch("")
       setSelectedClass("ALL")
       setSelectedSantriId(null)
-      setScore("A")
+      setScore(group?.defaultScore ?? "A")
     }
-  }, [isOpen])
+  }, [isOpen, group?.defaultScore])
 
   if (!group) return null
+
+  const scoreMatchesGroupDefault = score === (group.defaultScore ?? "A")
+  const resolvedDescription =
+    scoreMatchesGroupDefault && group.defaultDescription?.trim()
+      ? group.defaultDescription.trim()
+      : getExtracurricularNarrative(group.name, score)
 
   const handleAdd = async () => {
     if (!selectedSantriId) {
@@ -83,12 +92,11 @@ export function AddMemberModal({ isOpen, onClose, group }: AddMemberModalProps) 
 
     setIsSubmitting(true)
     try {
-      const desc = getExtracurricularNarrative(group.name, score)
       await addMemberMutation({
         groupId: group._id,
         santriId: selectedSantriId,
         score,
-        description: desc,
+        description: resolvedDescription,
       })
       toast.success("Santri berhasil ditambahkan ke kelompok ekskul.")
       onClose()
@@ -232,7 +240,7 @@ export function AddMemberModal({ isOpen, onClose, group }: AddMemberModalProps) 
                     id="predikat"
                     aria-label="Predikat Awal"
                     value={score}
-                    onChange={(e) => setScore(e.target.value as "A" | "B" | "C")}
+                    onChange={(e) => setScore(e.target.value as ExtracurricularPredicate)}
                     className="h-7 w-28 px-2 border rounded font-semibold text-xs bg-background text-foreground"
                   >
                     {EXTRACURRICULAR_PREDICATES.map((opt) => (
@@ -244,7 +252,7 @@ export function AddMemberModal({ isOpen, onClose, group }: AddMemberModalProps) 
                 </div>
               </div>
               <p className="text-[11px] text-muted-foreground leading-relaxed italic border-t pt-1.5">
-                "{getExtracurricularNarrative(group.name, score)}"
+                &ldquo;{resolvedDescription}&rdquo;
               </p>
             </div>
           )}
