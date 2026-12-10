@@ -9,6 +9,7 @@ import {
   getInstitutionHeader,
   getDefaultCpForSubject,
   generateCompetencyNarrative,
+  getDefaultFaseForClass,
   type Institution,
 } from "@/lib/rapor-utils"
 
@@ -37,6 +38,7 @@ export interface ReportCardPrintViewProps {
   }
   academicYear: string
   semester: number
+  fase?: string
   reportDate?: string
   homeroomTeacherName?: string
   homeroomTeacherNiy?: string
@@ -87,6 +89,7 @@ export function ReportCardPrintView({
   student,
   academicYear,
   semester,
+  fase: faseOverride,
   reportDate = "Pangkalpinang, 19 Desember 2025",
   homeroomTeacherName = "Muhammad Yasser, S.Pd.",
   homeroomTeacherNiy = "199512310120191027",
@@ -105,13 +108,7 @@ export function ReportCardPrintView({
       : isUmumSubject(g.subjectCode, g.subjectName, g.category)
   })
 
-  const fase = student.kelas.toLowerCase().includes("mta")
-    ? "MTA"
-    : student.kelas.toLowerCase().includes("7") ||
-        student.kelas.toLowerCase().includes("8") ||
-        student.kelas.toLowerCase().includes("9")
-      ? "D"
-      : "E/F"
+  const fase = faseOverride?.trim() || getDefaultFaseForClass(student.kelas, student.jenjang)
 
   const defaultExtracurriculars: Array<{ name: string; score: string; description?: string }> = [
     {

@@ -6,7 +6,7 @@ import {
   getDefaultHomeroomForClass,
   normalizeClassName,
 } from "../private/helpers"
-import { getInstitutionHeader, cleanStudentName, hasEnteredScore } from "../../../lib/rapor-utils"
+import { getInstitutionHeader, cleanStudentName, hasEnteredScore, getDefaultFaseForClass } from "../../../lib/rapor-utils"
 
 function resolveClassSettingHelper(
   className: string,
@@ -34,6 +34,7 @@ function resolveClassSettingHelper(
     homeroomTeacherNiy:
       teacherNiy && teacherNiy !== "-" ? teacherNiy : defaultHomeroom.niy || "",
     reportDate: setting?.reportDate || "Pangkalpinang, 19 Desember 2025",
+    fase: setting?.fase?.trim() || getDefaultFaseForClass(className),
     principalName: setting?.principalName || "Meditoma, S.Pd.",
     principalNiy: setting?.principalNiy || "199405220720181024",
   }

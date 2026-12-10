@@ -19,6 +19,7 @@ describe("Fitur Pengaturan Wali Kelas & Tanggal Dokumen Rapor", () => {
     assert.match(schemaSource, /homeroomTeacherName:\s*v\.string\(\)/)
     assert.match(schemaSource, /homeroomTeacherNiy:\s*v\.string\(\)/)
     assert.match(schemaSource, /reportDate:\s*v\.string\(\)/)
+    assert.match(schemaSource, /fase:\s*v\.optional\(v\.string\(\)\)/)
     assert.match(schemaSource, /principalName:\s*v\.optional\(v\.string\(\)\)/)
     assert.match(schemaSource, /principalNiy:\s*v\.optional\(v\.string\(\)\)/)
     assert.match(schemaSource, /by_class_and_period/)
@@ -38,11 +39,14 @@ describe("Fitur Pengaturan Wali Kelas & Tanggal Dokumen Rapor", () => {
     // Mutations
     assert.match(mutationsSource, /export const saveClassSetting/)
     assert.match(mutationsSource, /export const batchApplyDateAndPrincipal/)
+    assert.match(mutationsSource, /fase:\s*v\.optional\(v\.string\(\)\)/)
+    assert.match(mutationsSource, /args\.fase\?\.trim\(\)/)
 
     // Queries
     assert.match(queriesSource, /export const getClassSettings/)
     assert.match(queriesSource, /export const getAllClassSettings/)
     assert.match(queriesSource, /classSetting:\s*\{/)
+    assert.match(queriesSource, /fase:\s*setting\?\.fase\?\.trim\(\)\s*\|\|\s*getDefaultFaseForClass/)
   })
 
   it("memverifikasi komponen modal ClassSettingsModal tersedia dengan judul resmi dan bebas emoji", () => {
@@ -58,6 +62,9 @@ describe("Fitur Pengaturan Wali Kelas & Tanggal Dokumen Rapor", () => {
     assert.match(modalSource, /Tanggal Dokumen Rapor/)
     assert.match(modalSource, /Terapkan ke Semua Kelas/)
     assert.match(modalSource, /Penandatangan Kepala Sekolah/)
+    assert.match(modalSource, /Fase Rapor/)
+    assert.match(modalSource, /Fase Otomatis/)
+    assert.match(modalSource, /fase:\s*fase\.trim\(\)/)
 
     // Zero emoji check
     const emojiRegex = /\p{Extended_Pictographic}/u
@@ -85,6 +92,24 @@ describe("Fitur Pengaturan Wali Kelas & Tanggal Dokumen Rapor", () => {
     assert.match(pageSource, /reportDate=\{singleReport\.classSetting\?\.reportDate\}/)
     assert.match(pageSource, /principalName=\{singleReport\.classSetting\?\.principalName\}/)
     assert.match(pageSource, /principalNiy=\{singleReport\.classSetting\?\.principalNiy\}/)
+
+    // Fase custom ikut terkirim ke pratinjau cetak dan data PDF
+    assert.match(pageSource, /fase=\{singleReport\.classSetting\?\.fase\}/)
+    assert.match(pageSource, /fase=\{cr\.classSetting\?\.fase\}/)
+    assert.match(pageSource, /fase:\s*singleReport\.classSetting\?\.fase/)
+    assert.match(pageSource, /fase:\s*cr\.classSetting\?\.fase/)
+  })
+
+  it("memastikan pratinjau cetak dan PDF memakai fase custom dengan fallback otomatis", () => {
+    const printViewSource = fs.readFileSync(
+      path.join(APPS_ROOT, "components/rapor/ReportCardPrintView.tsx"),
+      "utf8"
+    )
+    const pdfSource = fs.readFileSync(path.join(APPS_ROOT, "lib/rapor-pdf.ts"), "utf8")
+
+    assert.match(printViewSource, /fase\?:\s*string/)
+    assert.match(printViewSource, /faseOverride\?\.trim\(\)\s*\|\|\s*getDefaultFaseForClass/)
+    assert.match(pdfSource, /data\.fase\?\.trim\(\)\s*\|\|\s*getDefaultFaseForClass/)
   })
 
   it("memastikan seluruh berkas baru bebas dari kebocoran kode spesifikasi teknis", () => {

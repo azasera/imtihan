@@ -12,6 +12,7 @@ const {
   isUmumSubject,
   OFFICIAL_SUBJECTS,
   getDefaultCpForSubject,
+  getDefaultFaseForClass,
 } = (await import(
   new URL("../lib/rapor-utils.ts", import.meta.url).href
 )) as typeof import("../lib/rapor-utils")
@@ -55,6 +56,37 @@ describe("Utilitas E-Rapor At-Tauhid", () => {
     const fallback = getInstitutionHeader("UNKNOWN")
     assert.equal(fallback.foundation, "YAYASAN AT-TAUHID AL ISLAMY BANGKA BELITUNG")
     assert.equal(fallback.institutionName, "PONDOK PESANTREN AT-TAUHID")
+  })
+
+  it("menentukan fase bawaan rapor dari jenjang dan angka kelas", () => {
+    // MTA selalu memakai identitas MTA, apa pun tingkat kelasnya
+    assert.equal(getDefaultFaseForClass("MTA", "MTA"), "MTA")
+    assert.equal(getDefaultFaseForClass("MTA 1"), "MTA")
+    assert.equal(getDefaultFaseForClass("10A", "MTA"), "MTA")
+
+    // SD: tingkat 1-2 Fase A, 3-4 Fase B, 5-6 Fase C
+    assert.equal(getDefaultFaseForClass("1A", "SDITA"), "A")
+    assert.equal(getDefaultFaseForClass("2", "SDITA"), "A")
+    assert.equal(getDefaultFaseForClass("3B", "SDITA"), "B")
+    assert.equal(getDefaultFaseForClass("4", "SDITA"), "B")
+    assert.equal(getDefaultFaseForClass("5A", "SDITA"), "C")
+    assert.equal(getDefaultFaseForClass("6", "SDITA"), "C")
+
+    // SMP: tingkat 7-9 Fase D, termasuk penulisan angka Romawi
+    assert.equal(getDefaultFaseForClass("7A", "SMPITA"), "D")
+    assert.equal(getDefaultFaseForClass("9C"), "D")
+    assert.equal(getDefaultFaseForClass("VII B"), "D")
+    assert.equal(getDefaultFaseForClass("Kelas 8"), "D")
+
+    // SMA: tingkat 10 Fase E, 11-12 Fase F
+    assert.equal(getDefaultFaseForClass("10A", "SMAITA"), "E")
+    assert.equal(getDefaultFaseForClass("XI IPS 1", "SMAITA"), "F")
+    assert.equal(getDefaultFaseForClass("12 IPA"), "F")
+
+    // Fallback aman bila kelas tidak dikenali
+    assert.equal(getDefaultFaseForClass("Alumni"), "E/F")
+    assert.equal(getDefaultFaseForClass("", "SDITA"), "A")
+    assert.equal(getDefaultFaseForClass("", "SMPITA"), "D")
   })
 
   it("menghitung Nilai Akhir Rapor (NAR) dengan formula standar", () => {

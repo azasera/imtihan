@@ -989,6 +989,7 @@ export default function RaporPage() {
         student: singleReport.student,
         academicYear,
         semester,
+        fase: singleReport.classSetting?.fase,
         grades: filteredGrades,
         homeroom: singleReport.homeroom,
         homeroomTeacherName: singleReport.classSetting?.homeroomTeacherName,
@@ -1030,6 +1031,7 @@ export default function RaporPage() {
           student: cr.student,
           academicYear,
           semester,
+          fase: cr.classSetting?.fase,
           grades: cr.grades
             .filter((g) =>
               reportType === "diniyah"
@@ -1094,6 +1096,7 @@ export default function RaporPage() {
           student: cr.student,
           academicYear,
           semester,
+          fase: cr.classSetting?.fase,
           grades: cr.grades
             .filter((g) =>
               reportType === "diniyah"
@@ -2361,6 +2364,7 @@ export default function RaporPage() {
                   student={singleReport.student}
                   academicYear={academicYear}
                   semester={semester}
+                  fase={singleReport.classSetting?.fase}
                   grades={singleReport.grades}
                   homeroom={singleReport.homeroom}
                   homeroomTeacherName={singleReport.classSetting?.homeroomTeacherName}
@@ -2394,6 +2398,7 @@ export default function RaporPage() {
                     student={cr.student}
                     academicYear={academicYear}
                     semester={semester}
+                    fase={cr.classSetting?.fase}
                     grades={cr.grades}
                     homeroom={cr.homeroom}
                     homeroomTeacherName={cr.classSetting?.homeroomTeacherName}
@@ -2419,6 +2424,7 @@ export default function RaporPage() {
             student={singleReport.student}
             academicYear={academicYear}
             semester={semester}
+            fase={singleReport.classSetting?.fase}
             grades={singleReport.grades}
             homeroom={singleReport.homeroom}
             homeroomTeacherName={singleReport.classSetting?.homeroomTeacherName}
@@ -2446,6 +2452,7 @@ export default function RaporPage() {
                   student={cr.student}
                   academicYear={academicYear}
                   semester={semester}
+                  fase={cr.classSetting?.fase}
                   grades={cr.grades}
                   homeroom={cr.homeroom}
                   homeroomTeacherName={cr.classSetting?.homeroomTeacherName}

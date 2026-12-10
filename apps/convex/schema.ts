@@ -330,6 +330,7 @@ export default defineSchema({
     homeroomTeacherName: v.string(),
     homeroomTeacherNiy: v.string(),
     reportDate: v.string(),
+    fase: v.optional(v.string()),
     principalName: v.optional(v.string()),
     principalNiy: v.optional(v.string()),
     updatedBy: v.string(),

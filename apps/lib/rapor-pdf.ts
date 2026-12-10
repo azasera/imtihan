@@ -12,6 +12,7 @@ import {
   isUmumSubject,
   generateCompetencyNarrative,
   getDefaultCpForSubject,
+  getDefaultFaseForClass,
 } from "@/lib/rapor-utils"
 import {
   type ReportCardGradeItem,
@@ -189,14 +190,7 @@ export function renderVectorReportCard(doc: jsPDF, data: ReportCardPdfData): jsP
 
   const instHeader = getInstitutionHeader(data.student.jenjang)
   const fase =
-    data.fase ||
-    (data.student.kelas.toLowerCase().includes("mta")
-      ? "MTA"
-      : data.student.kelas.toLowerCase().includes("7") ||
-          data.student.kelas.toLowerCase().includes("8") ||
-          data.student.kelas.toLowerCase().includes("9")
-        ? "D"
-        : "E/F")
+    data.fase?.trim() || getDefaultFaseForClass(data.student.kelas, data.student.jenjang)
 
   // HALAMAN 1
   let curY = 12.7

@@ -103,6 +103,55 @@ export function getInstitutionHeader(institution?: Institution | string): Instit
   )
 }
 
+const ROMAN_GRADE_MAP: Record<string, number> = {
+  I: 1,
+  II: 2,
+  III: 3,
+  IV: 4,
+  V: 5,
+  VI: 6,
+  VII: 7,
+  VIII: 8,
+  IX: 9,
+  X: 10,
+  XI: 11,
+  XII: 12,
+}
+
+/**
+ * Menentukan fase rapor bawaan dari lembaga dan nama kelas.
+ * Fase ini hanya nilai awal; guru tetap bisa mengubahnya per rombel.
+ */
+export function getDefaultFaseForClass(className?: string, jenjang?: string): string {
+  const identity = `${className ?? ""} ${jenjang ?? ""}`.toUpperCase()
+  if (identity.includes("MTA") || identity.includes("MANZHUMAH") || identity.includes("TAKHOSHUSH")) {
+    return "MTA"
+  }
+
+  const cleaned = (className ?? "").toUpperCase().replace(/^KELAS\s*/, "").trim()
+
+  const romanMatch = cleaned.match(/^(XII|XI|X|IX|VIII|VII|VI|V|IV|III|II|I)(?![A-Z])/)
+  let grade = romanMatch ? ROMAN_GRADE_MAP[romanMatch[1]] : NaN
+  if (Number.isNaN(grade)) {
+    const numericMatch = cleaned.match(/\d+/)
+    if (numericMatch) grade = Number(numericMatch[0])
+  }
+
+  if (grade >= 1 && grade <= 2) return "A"
+  if (grade >= 3 && grade <= 4) return "B"
+  if (grade >= 5 && grade <= 6) return "C"
+  if (grade >= 7 && grade <= 9) return "D"
+  if (grade === 10) return "E"
+  if (grade >= 11 && grade <= 12) return "F"
+
+  const level = (jenjang ?? "").toUpperCase()
+  if (level.includes("SD")) return "A"
+  if (level.includes("SMP")) return "D"
+  if (level.includes("SMA")) return "E/F"
+
+  return "E/F"
+}
+
 /**
  * Menghitung Nilai Akhir Rapor (NAR) dengan formula standar:
  * NAR = (2 * PH + STS + SAS) / 4

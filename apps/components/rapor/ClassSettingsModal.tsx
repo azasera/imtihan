@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { toast } from "sonner"
-import { SlidersHorizontal, Save, Calendar, User, CopyCheck, Loader2, ExternalLink, RotateCw } from "lucide-react"
+import { SlidersHorizontal, Save, Calendar, User, CopyCheck, Loader2, ExternalLink, RotateCw, Layers } from "lucide-react"
 import {
   DEFAULT_TEACHERS,
   fetchTeachersFromSipaksa,
@@ -31,6 +31,7 @@ import {
   type Teacher,
   type ClassroomItem,
 } from "@/lib/teachers"
+import { getDefaultFaseForClass } from "@/lib/rapor-utils"
 
 export interface ClassSettingsModalProps {
   isOpen: boolean
@@ -55,6 +56,7 @@ export function ClassSettingsModal({
   const [homeroomName, setHomeroomName] = React.useState("")
   const [homeroomNiy, setHomeroomNiy] = React.useState("")
   const [reportDate, setReportDate] = React.useState("Pangkalpinang, 19 Desember 2025")
+  const [fase, setFase] = React.useState("")
   const [principalName, setPrincipalName] = React.useState("Meditoma, S.Pd.")
   const [principalNiy, setPrincipalNiy] = React.useState("199405220720181024")
   const [isSaving, setIsSaving] = React.useState(false)
@@ -115,6 +117,7 @@ export function ClassSettingsModal({
       setHomeroomName(name)
       setHomeroomNiy(resolvedNiy)
       setReportDate(existingSetting.reportDate || "Pangkalpinang, 19 Desember 2025")
+      setFase(existingSetting.fase || getDefaultFaseForClass(selectedClass))
       setPrincipalName(existingSetting.principalName || "Meditoma, S.Pd.")
       setPrincipalNiy(existingSetting.principalNiy || "199405220720181024")
 
@@ -126,6 +129,7 @@ export function ClassSettingsModal({
       setHomeroomName(detected.name)
       const cleanDetectedNiy = detected.niy && detected.niy !== "-" ? detected.niy : ""
       setHomeroomNiy(cleanDetectedNiy)
+      setFase(getDefaultFaseForClass(selectedClass))
       setIsManualInput(false)
     }
   }, [existingSetting, selectedClass, classrooms, teachers])
@@ -133,6 +137,7 @@ export function ClassSettingsModal({
   const handleClassChange = (newClass: string | null) => {
     if (!newClass) return
     setSelectedClass(newClass)
+    setFase(getDefaultFaseForClass(newClass))
 
     // Deteksi instan wali kelas resmi dari SiPAKSa / default
     const detected = getTeacherForClass(newClass, classrooms, teachers)
@@ -202,6 +207,7 @@ export function ClassSettingsModal({
         homeroomTeacherName: homeroomName.trim(),
         homeroomTeacherNiy: homeroomNiy.trim() || "-",
         reportDate: reportDate.trim() || "Pangkalpinang, 19 Desember 2025",
+        fase: fase.trim(),
         principalName: principalName.trim() || "Meditoma, S.Pd.",
         principalNiy: principalNiy.trim() || "199405220720181024",
       })
@@ -252,7 +258,7 @@ export function ClassSettingsModal({
             <DialogTitle className="text-base sm:text-lg font-semibold leading-tight">Pengaturan Wali Kelas & Tanggal Dokumen</DialogTitle>
           </div>
           <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-            Atur identitas Guru Kelas, tanggal cetak dokumen rapor, dan Kepala Sekolah per rombel untuk Tahun Ajaran {academicYear} Semester {semester}.
+            Atur identitas Guru Kelas, fase rapor, tanggal cetak dokumen rapor, dan Kepala Sekolah per rombel untuk Tahun Ajaran {academicYear} Semester {semester}.
           </DialogDescription>
         </DialogHeader>
 
@@ -396,7 +402,39 @@ export function ClassSettingsModal({
             </div>
           </div>
 
-          {/* 3. Tanggal Dokumen Rapor */}
+          {/* 3. Fase Rapor */}
+          <div className="border rounded-lg p-3.5 bg-card space-y-2 shadow-xs">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="fase" className="flex items-center gap-1.5 text-xs font-medium">
+                <Layers className="h-3.5 w-3.5 text-primary" />
+                Fase Rapor
+              </Label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setFase(getDefaultFaseForClass(selectedClass))}
+                className="h-7 text-xs text-primary hover:bg-primary/10 px-2"
+                title="Kembalikan fase ke nilai otomatis sesuai jenjang dan tingkat kelas"
+              >
+                <RotateCw className="h-3 w-3 mr-1" />
+                Fase Otomatis
+              </Button>
+            </div>
+            <Input
+              id="fase"
+              value={fase}
+              onChange={(e) => setFase(e.target.value)}
+              placeholder="Contoh: D"
+              maxLength={20}
+              className="text-xs sm:text-sm"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Fase bisa berbeda tiap lembaga dan kelas. Kosongkan untuk mengikuti nilai otomatis dari jenjang dan tingkat kelas.
+            </p>
+          </div>
+
+          {/* 4. Tanggal Dokumen Rapor */}
           <div className="border rounded-lg p-3.5 bg-card space-y-2 shadow-xs">
             <div className="flex items-center justify-between">
               <Label htmlFor="report-date" className="flex items-center gap-1.5 text-xs font-medium">
@@ -431,7 +469,7 @@ export function ClassSettingsModal({
             </p>
           </div>
 
-          {/* 4. Pengaturan Kepala Sekolah */}
+          {/* 5. Pengaturan Kepala Sekolah */}
           <div className="border rounded-lg p-3.5 bg-card space-y-2.5 shadow-xs">
             <p className="text-xs font-semibold text-foreground uppercase tracking-wide border-b pb-1.5">
               Penandatangan Kepala Sekolah
