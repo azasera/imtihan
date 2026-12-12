@@ -18,6 +18,7 @@ const ANONYMOUS_ALLOWED = new Set([
   "users/public/queries:checkAccountExists",
   "examSession/public/queries:verifySessionToken",
   "examSession/public/queries:getStudentExamSheet",
+  "examSession/public/queries:getStudentExamLiveState",
   "examSession/public/mutations:enterExamSession",
   "examSession/public/mutations:saveStudentAnswer",
   "examSession/public/mutations:recordTabViolation",

@@ -2,7 +2,8 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { useQuery, useMutation, useAction } from "convex/react"
+import { useConvex, useQuery, useMutation, useAction } from "convex/react"
+import type { FunctionReturnType } from "convex/server"
 import {
   GraduationCapIcon,
   DownloadIcon,
@@ -80,10 +81,13 @@ import {
   cleanStudentName,
   isDiniyahSubject,
   isUmumSubject,
+  roundScoreTotal,
   OFFICIAL_SUBJECTS,
   type Institution,
   type DailyAssessments,
 } from "@/lib/rapor-utils"
+import { downloadSubjectGradesExcel } from "@/lib/rapor-subject-export"
+import { downloadLegerExcel } from "@/lib/rapor-leger-export"
 
 interface GradeOverride {
   dailyScore?: number
@@ -254,7 +258,7 @@ export default function RaporPage() {
   }, [availableSubjectsList, subjectCategoryFilter])
   const availableSessions = useQuery(
     api.rapor.public.queries.listAvailableExamSessionsForPull,
-    isLoggedIn ? { subjectCode: selectedSubject } : "skip"
+    isLoggedIn && isPullModalOpen ? { subjectCode: selectedSubject } : "skip"
   ) ?? []
 
   const gradesData = useQuery(
@@ -269,9 +273,11 @@ export default function RaporPage() {
       : "skip"
   )
 
+  // Leger hanya berlangganan saat tabnya dibuka; query ini membaca seluruh nilai
+  // kelas dan tidak perlu ikut dijalankan ulang setiap kali nilai disimpan.
   const classLeger = useQuery(
     api.rapor.public.queries.getClassLeger,
-    isLoggedIn
+    isLoggedIn && activeTab === "leger-nilai"
       ? {
           className: selectedClass,
           academicYear,
@@ -390,17 +396,28 @@ export default function RaporPage() {
       : "skip"
   )
 
-  // Batch class report cards query for batch print and download
-  const classReports = useQuery(
-    api.rapor.public.queries.getClassReportCards,
-    isLoggedIn && selectedClass
-      ? {
-          className: selectedClass,
-          academicYear,
-          semester,
-        }
-      : "skip"
-  )
+  // Data cetak seluruh kelas diambil saat dibutuhkan (unduh/cetak), bukan
+  // subscription permanen yang membaca ulang nilai seluruh kelas setiap simpan.
+  const convex = useConvex()
+  const [classReports, setClassReports] = React.useState<
+    FunctionReturnType<typeof api.rapor.public.queries.getClassReportCards> | null
+  >(null)
+
+  const loadClassReports = React.useCallback(async () => {
+    const reports = await convex.query(api.rapor.public.queries.getClassReportCards, {
+      className: selectedClass,
+      academicYear,
+      semester,
+    })
+    if (reports.length === 0) {
+      toast.error(`Belum ada data nilai santri untuk kelas ${selectedClass}`)
+      return null
+    }
+    setClassReports(reports)
+    // Beri satu jeda agar wadah cetak tersembunyi dirender sebelum ditangkap html2canvas.
+    await new Promise((resolve) => setTimeout(resolve, 80))
+    return reports
+  }, [convex, selectedClass, academicYear, semester])
 
   // Mutations
   const saveGradesMutation = useMutation(api.rapor.public.mutations.saveSubjectGrades)
@@ -655,6 +672,66 @@ export default function RaporPage() {
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Gagal menyimpan nilai")
     }
+  }
+
+  const handleExportSubjectGrades = () => {
+    const filledGrades = editableGrades.filter((g) => g.hasScore)
+    if (filledGrades.length === 0) {
+      toast.error(`Belum ada nilai yang diisi untuk ${selectedSubject} (${selectedClass}).`)
+      return
+    }
+
+    downloadSubjectGradesExcel(
+      filledGrades.map((g, idx) => ({
+        no: idx + 1,
+        nisn: g.nisn || "",
+        studentName: g.studentName,
+        dailyScore: g.dailyScore,
+        taskScore: g.taskScore,
+        midtermScore: g.midtermScore,
+        finalExamScore: g.finalExamScore,
+        attitudeScore: g.attitudeScore,
+        finalScore: g.finalScore,
+        predicate: g.predicate,
+        competencyNarrative: g.competencyNarrative || "",
+      })),
+      {
+        subjectCode: selectedSubject,
+        subjectName: selectedSubjectObj?.name || selectedSubject,
+        className: selectedClass,
+        academicYear,
+        semester,
+        isDiniyah: isCurrentSubjectDiniyah,
+      }
+    )
+    toast.success(
+      `${filledGrades.length} nilai ${selectedSubject} (${selectedClass}) berhasil diekspor.`
+    )
+  }
+
+  const handleExportLegerExcel = () => {
+    if (!classLeger || classLeger.students.length === 0) {
+      toast.error(`Belum ada data leger nilai untuk kelas ${selectedClass}.`)
+      return
+    }
+
+    downloadLegerExcel({
+      className: selectedClass,
+      academicYear,
+      semester,
+      filter: legerFilter,
+      subjects: legerSubjects.map((s) => ({ code: s.code, name: s.name })),
+      students: classLeger.students.map((st) => ({
+        no: st.no,
+        nisn: st.nisn,
+        studentName: cleanStudentName(st.studentName),
+        subjectScores: st.subjectScores,
+        totalScore: st.totalScore,
+        averageScore: st.averageScore,
+        rank: st.rank,
+      })),
+    })
+    toast.success(`Leger nilai ${selectedClass} berhasil diekspor.`)
   }
 
   const handlePullGrades = async () => {
@@ -943,11 +1020,8 @@ export default function RaporPage() {
     }, 100)
   }
 
-  const handlePrintClass = () => {
-    if (!classReports || classReports.length === 0) {
-      toast.error(`Belum ada data nilai santri untuk kelas ${selectedClass}`)
-      return
-    }
+  const handlePrintClass = async () => {
+    if (!(await loadClassReports())) return
     setPrintMode("class")
     setTimeout(() => {
       window.print()
@@ -1009,20 +1083,17 @@ export default function RaporPage() {
   }
 
   const handleDownloadZip = async () => {
-    if (!classReports || classReports.length === 0) {
-      toast.error(`Belum ada data nilai santri untuk kelas ${selectedClass}`)
-      return
-    }
     try {
       setIsExportingPdf(true)
-      await new Promise((resolve) => setTimeout(resolve, 60))
+      const classData = await loadClassReports()
+      if (!classData) return
       const container = document.getElementById("batch-reports-render-container")
       if (!container) {
         toast.error("Wadah dokumen kelas tidak ditemukan")
         return
       }
       const childCards = Array.from(container.children) as HTMLElement[]
-      const reports = classReports.map((cr, idx) => ({
+      const reports = classData.map((cr, idx) => ({
         studentName: `${cr.student.nama}_${cr.student.nisn}`,
         element: childCards[idx] || (container as HTMLElement),
         data: {
@@ -1075,20 +1146,17 @@ export default function RaporPage() {
   }
 
   const handleDownloadClassCombinedPdf = async () => {
-    if (!classReports || classReports.length === 0) {
-      toast.error(`Belum ada data nilai santri untuk kelas ${selectedClass}`)
-      return
-    }
     try {
       setIsExportingPdf(true)
-      await new Promise((resolve) => setTimeout(resolve, 60))
+      const classData = await loadClassReports()
+      if (!classData) return
       const container = document.getElementById("batch-reports-render-container")
       if (!container) {
         toast.error("Wadah dokumen kelas tidak ditemukan")
         return
       }
       const childCards = Array.from(container.children) as HTMLElement[]
-      const reportsWithData = classReports.map((cr, idx) => ({
+      const reportsWithData = classData.map((cr, idx) => ({
         element: childCards[idx] || (container as HTMLElement),
         data: {
           type: reportType,
@@ -1419,7 +1487,7 @@ export default function RaporPage() {
                   : "Formula NAR: (2 x PH + STS + SAS) / 4. Nilai STS dan SAS dapat ditarik langsung dari sesi CBT."}
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -1437,6 +1505,15 @@ export default function RaporPage() {
               >
                 <FileSpreadsheetIcon className="size-3.5" />
                 Import dari Excel
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportSubjectGrades}
+                className="gap-1.5 text-xs"
+              >
+                <DownloadIcon className="size-3.5" />
+                Export Excel
               </Button>
               <Button
                 variant="outline"
@@ -2104,9 +2181,7 @@ export default function RaporPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  toast.success("Mengekspor data leger nilai ke format spreadsheet...");
-                }}
+                onClick={handleExportLegerExcel}
                 className="gap-2 text-xs"
               >
                 <DownloadIcon className="size-4" />
@@ -2155,6 +2230,7 @@ export default function RaporPage() {
                         subsetCount++
                       }
                     })
+                    subsetTotal = roundScoreTotal(subsetTotal)
                     const subsetAvg = subsetCount > 0 ? Math.round((subsetTotal / subsetCount) * 10) / 10 : 0
 
                     return (
@@ -2334,7 +2410,7 @@ export default function RaporPage() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={isExportingPdf || !classReports || classReports.length === 0}
+                disabled={isExportingPdf || !gradesData || gradesData.length === 0}
                 onClick={handleDownloadZip}
                 className="gap-1.5 text-xs h-8"
               >
@@ -2344,7 +2420,7 @@ export default function RaporPage() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={isExportingPdf || !classReports || classReports.length === 0}
+                disabled={isExportingPdf || !gradesData || gradesData.length === 0}
                 onClick={handleDownloadClassCombinedPdf}
                 className="gap-1.5 text-xs h-8"
               >

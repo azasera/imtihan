@@ -6,7 +6,7 @@ import {
   getDefaultHomeroomForClass,
   normalizeClassName,
 } from "../private/helpers"
-import { getInstitutionHeader, cleanStudentName, hasEnteredScore, getDefaultFaseForClass } from "../../../lib/rapor-utils"
+import { getInstitutionHeader, cleanStudentName, hasEnteredScore, getDefaultFaseForClass, roundScoreTotal } from "../../../lib/rapor-utils"
 
 function resolveClassSettingHelper(
   className: string,
@@ -230,6 +230,7 @@ export const getClassLeger = query({
         }
       }
 
+      totalScore = roundScoreTotal(totalScore)
       const averageScore = count > 0 ? Math.round((totalScore / count) * 100) / 100 : 0
       const homeroom = assessmentMap.get(s.santriId)
 

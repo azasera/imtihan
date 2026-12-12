@@ -150,6 +150,9 @@ export default defineSchema({
     startedAt: v.number(), // Timestamp waktu santri mulai ujian
     finishedAt: v.optional(v.number()), // Timestamp waktu pengumpulan akhir
     status: v.union(v.literal("in_progress"), v.literal("submitted")), // Status pengerjaan
+    // Jumlah jawaban berisi yang tersimpan; menjaga daftar monitoring tetap
+    // ringan tanpa membaca ulang seluruh tabel jawaban setiap ada perubahan.
+    savedAnswerCount: v.optional(v.number()),
     tabViolations: v.optional(v.number()), // Jumlah frekuensi pelanggaran pindah tab/jendela
     multipleChoiceScore: v.optional(v.number()), // Skor pilihan ganda instan
     essayScore: v.optional(v.number()), // Skor butir essay setelah dikoreksi guru

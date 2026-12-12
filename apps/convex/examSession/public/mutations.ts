@@ -13,6 +13,8 @@ import {
   calculateCompositeFinalScore,
   calculateNormalizedEssayScore,
   calculateNormalizedPgScore,
+  countSavedAnswers,
+  hasSavedAnswer,
   normalizeNisn,
   requireAuthenticatedUser,
   sampleQuestionsByComposition,
@@ -760,6 +762,7 @@ export const enterExamSession = mutation({
       tokenUsed: cleanToken,
       startedAt: now,
       status: "in_progress",
+      savedAnswerCount: 0,
       tabViolations: 0,
     })
 
@@ -817,6 +820,14 @@ export const saveStudentAnswer = mutation({
       )
       .first()
 
+    // Counter monitoring: hitung basis sekali saja untuk baris lama, lalu
+    // sesuaikan hanya ketika status "berisi / kosong" berubah. Ketikan esai
+    // tidak menambah penulisan ke dokumen peserta.
+    const previousSaved = existingAnswer ? hasSavedAnswer(existingAnswer) : false
+    const baseCount =
+      participant.savedAnswerCount ??
+      (await countSavedAnswers(ctx, args.participantId))
+
     if (existingAnswer) {
       const updates: Partial<{
         selectedOptionId: string
@@ -834,7 +845,6 @@ export const saveStudentAnswer = mutation({
       if (args.isDoubtful !== undefined) updates.isDoubtful = args.isDoubtful
 
       await ctx.db.patch("studentAnswers", existingAnswer._id, updates)
-      return { success: true, savedAt: now }
     } else {
       await ctx.db.insert("studentAnswers", {
         participantId: args.participantId,
@@ -845,8 +855,25 @@ export const saveStudentAnswer = mutation({
         isDoubtful: args.isDoubtful ?? false,
         updatedAt: now,
       })
-      return { success: true, savedAt: now }
     }
+
+    const nextSaved = hasSavedAnswer({
+      selectedOptionId: args.selectedOptionId ?? existingAnswer?.selectedOptionId,
+      selectedOptionIds: args.selectedOptionIds ?? existingAnswer?.selectedOptionIds,
+      essayAnswer: args.essayAnswer ?? existingAnswer?.essayAnswer,
+    })
+    const nextCount = Math.max(
+      0,
+      baseCount + (nextSaved ? 1 : 0) - (previousSaved ? 1 : 0)
+    )
+
+    if (participant.savedAnswerCount === undefined || nextCount !== baseCount) {
+      await ctx.db.patch("examParticipants", args.participantId, {
+        savedAnswerCount: nextCount,
+      })
+    }
+
+    return { success: true, savedAt: now }
   },
 })
 

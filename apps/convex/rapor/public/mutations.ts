@@ -12,6 +12,7 @@ import {
   generateCompetencyNarrative,
   hasEnteredScore,
   isDiniyahSubject,
+  isGradeRowUnchanged,
 } from "../../../lib/rapor-utils"
 
 export const saveAcademicPeriod = mutation({
@@ -161,6 +162,20 @@ export const saveSubjectGrades = mutation({
       .first()
     const isDiniyah = isDiniyahSubject(args.subjectCode, subjectDoc?.name, subjectDoc?.category)
 
+    // Satu kali baca untuk seluruh kelas; query per santri akan membaca ulang
+    // rentang indeks yang sama N kali dan menghabiskan kuota Database I/O.
+    const existingGrades = await ctx.db
+      .query("reportGrades")
+      .withIndex("by_subject_and_class", (q) =>
+        q
+          .eq("subjectCode", args.subjectCode)
+          .eq("className", args.className)
+          .eq("academicYear", args.academicYear)
+          .eq("semester", args.semester)
+      )
+      .collect()
+    const existingBySantri = new Map(existingGrades.map((grade) => [grade.santriId, grade]))
+
     let savedCount = 0
 
     for (const g of args.grades) {
@@ -177,17 +192,7 @@ export const saveSubjectGrades = mutation({
           ? g.finalScore
           : calculatedNar
 
-      const existing = await ctx.db
-        .query("reportGrades")
-        .withIndex("by_subject_and_class", (q) =>
-          q
-            .eq("subjectCode", args.subjectCode)
-            .eq("className", args.className)
-            .eq("academicYear", args.academicYear)
-            .eq("semester", args.semester)
-        )
-        .filter((q) => q.eq(q.field("santriId"), g.santriId))
-        .first()
+      const existing = existingBySantri.get(g.santriId)
 
       // Baris tanpa nilai terisi tidak disimpan (dan baris kosong lama dihapus)
       // agar angka 0 palsu tidak ikut tercetak di rapor.
@@ -217,19 +222,40 @@ export const saveSubjectGrades = mutation({
             : "SMPITA"
 
       if (existing) {
-        await ctx.db.patch(existing._id, {
+        const nextTaskScore = isDiniyah ? taskScore : existing.taskScore
+        const nextAttitudeScore = isDiniyah ? attitudeScore : existing.attitudeScore
+        const nextDailyAssessments =
+          g.dailyAssessments !== undefined ? g.dailyAssessments : existing.dailyAssessments
+
+        // Baris yang tidak berubah tidak ditulis ulang agar tidak menginvalidasi
+        // subscription nilai dan tidak menambah Database I/O tanpa hasil.
+        const unchanged = isGradeRowUnchanged(existing, {
           dailyScore,
-          taskScore: isDiniyah ? taskScore : existing.taskScore,
-          dailyAssessments: g.dailyAssessments !== undefined ? g.dailyAssessments : existing.dailyAssessments,
+          taskScore: nextTaskScore,
+          dailyAssessments: nextDailyAssessments,
           midtermScore,
           finalExamScore,
-          attitudeScore: isDiniyah ? attitudeScore : existing.attitudeScore,
+          attitudeScore: nextAttitudeScore,
           finalScore,
           predicate,
           competencyNarrative,
-          updatedBy: user.name,
-          updatedAt: now,
         })
+
+        if (!unchanged) {
+          await ctx.db.patch(existing._id, {
+            dailyScore,
+            taskScore: nextTaskScore,
+            dailyAssessments: nextDailyAssessments,
+            midtermScore,
+            finalExamScore,
+            attitudeScore: nextAttitudeScore,
+            finalScore,
+            predicate,
+            competencyNarrative,
+            updatedBy: user.name,
+            updatedAt: now,
+          })
+        }
       } else {
         await ctx.db.insert("reportGrades", {
           academicYear: args.academicYear,
@@ -304,6 +330,19 @@ export const pullGradesFromExamSession = mutation({
       .first()
     const isDiniyah = isDiniyahSubject(args.subjectCode, subjectDoc?.name, subjectDoc?.category)
 
+    // Sama seperti simpan nilai: baca sekali per mapel+kelas, bukan per santri.
+    const existingGrades = await ctx.db
+      .query("reportGrades")
+      .withIndex("by_subject_and_class", (q) =>
+        q
+          .eq("subjectCode", args.subjectCode)
+          .eq("className", args.className)
+          .eq("academicYear", args.academicYear)
+          .eq("semester", args.semester)
+      )
+      .collect()
+    const existingBySantri = new Map(existingGrades.map((grade) => [grade.santriId, grade]))
+
     for (const s of studentsInClass) {
       const nisnKey = (s.nisn ?? s.nis ?? "").trim()
       const nameKey = s.nama.trim().toLowerCase()
@@ -313,17 +352,7 @@ export const pullGradesFromExamSession = mutation({
 
       matchedCount++
 
-      const existing = await ctx.db
-        .query("reportGrades")
-        .withIndex("by_subject_and_class", (q) =>
-          q
-            .eq("subjectCode", args.subjectCode)
-            .eq("className", args.className)
-            .eq("academicYear", args.academicYear)
-            .eq("semester", args.semester)
-        )
-        .filter((q) => q.eq(q.field("santriId"), s.santriId))
-        .first()
+      const existing = existingBySantri.get(s.santriId)
 
       const dailyScore = existing?.dailyScore ?? 0
       const taskScore = existing?.taskScore ?? 0

@@ -1,7 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { useMutation, useQuery } from "convex/react"
+import { useConvex, useMutation, useQuery } from "convex/react"
+import type { FunctionReturnType } from "convex/server"
 import {
   AlertCircleIcon,
   AlertTriangleIcon,
@@ -61,10 +62,68 @@ interface StudentAnswerState {
   isDoubtful: boolean
 }
 
+// Jeda simpan esai setelah santri berhenti mengetik; mencegah satu mutation
+// (dan satu invalidasi subscription) untuk setiap karakter.
+const ESSAY_SAVE_DELAY_MS = 800
+
 export function ExamWorksheet({ participantId, onExit }: ExamWorksheetProps) {
-  const sheet = useQuery(api.examSession.public.queries.getStudentExamSheet, {
+  const convex = useConvex()
+
+  // Data soal bersifat statis: diambil sekali, bukan subscription, karena bank
+  // soal tidak berubah selama santri mengerjakan dan payload-nya besar.
+  const [staticSheet, setStaticSheet] = React.useState<
+    FunctionReturnType<typeof api.examSession.public.queries.getStudentExamSheet> | null
+  >(null)
+  const [staticSheetError, setStaticSheetError] = React.useState(false)
+  const [staticSheetReloadKey, setStaticSheetReloadKey] = React.useState(0)
+
+  React.useEffect(() => {
+    let cancelled = false
+    setStaticSheet(null)
+    setStaticSheetError(false)
+
+    convex
+      .query(api.examSession.public.queries.getStudentExamSheet, { participantId })
+      .then((data) => {
+        if (!cancelled) setStaticSheet(data)
+      })
+      .catch(() => {
+        if (!cancelled) setStaticSheetError(true)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [convex, participantId, staticSheetReloadKey])
+
+  // Subscription ringan: status, kunci, dan jawaban. Invalidasi setiap simpan
+  // jawaban hanya membaca ulang dokumen ini, bukan seluruh bank soal.
+  const liveState = useQuery(api.examSession.public.queries.getStudentExamLiveState, {
     participantId,
   })
+
+  const sheet = React.useMemo(() => {
+    if (!liveState || staticSheet === null) return undefined
+    if (!liveState.found) {
+      return { found: false as const, message: liveState.message }
+    }
+    if (!staticSheet.found) {
+      return { found: false as const, message: staticSheet.message }
+    }
+
+    return {
+      found: true as const,
+      isSubmitted: liveState.isSubmitted,
+      isEnded: liveState.isEnded,
+      message: liveState.message ?? undefined,
+      isLocked: liveState.isLocked,
+      savedAnswerCount: liveState.savedAnswerCount,
+      participant: liveState.participant,
+      session: liveState.session,
+      answers: liveState.answers,
+      questions: staticSheet.questions,
+    }
+  }, [liveState, staticSheet])
 
   const saveAnswer = useMutation(api.examSession.public.mutations.saveStudentAnswer)
   const submitExam = useMutation(api.examSession.public.mutations.submitStudentExam)
@@ -79,6 +138,14 @@ export function ExamWorksheet({ participantId, onExit }: ExamWorksheetProps) {
 
   // Status sinkronisasi auto-save ("saved" | "saving" | "error")
   const [saveStatus, setSaveStatus] = React.useState<"saved" | "saving" | "error">("saved")
+
+  // Autosave esai: tahan ketikan terbaru, lalu simpan setelah jeda singkat.
+  const pendingEssaySaveRef = React.useRef<{
+    questionId: Id<"questions">
+    essayAnswer: string
+    isDoubtful: boolean
+  } | null>(null)
+  const essaySaveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const [isSubmitDialogOpen, setIsSubmitDialogOpen] = React.useState(false)
   const [isSubmittingFinal, setIsSubmittingFinal] = React.useState(false)
   const [hasSubmittedLocally, setHasSubmittedLocally] = React.useState(false)
@@ -212,6 +279,54 @@ export function ExamWorksheet({ participantId, onExit }: ExamWorksheetProps) {
     toast.warning("Lembar sedang dikunci. Hubungi pengajar untuk membuka kunci.")
   }
 
+  // Simpan segera jawaban esai yang masih tertahan oleh debounce.
+  const flushEssaySave = React.useCallback(async () => {
+    if (essaySaveTimerRef.current) {
+      clearTimeout(essaySaveTimerRef.current)
+      essaySaveTimerRef.current = null
+    }
+
+    const pending = pendingEssaySaveRef.current
+    if (!pending) return
+
+    pendingEssaySaveRef.current = null
+    setSaveStatus("saving")
+    try {
+      await saveAnswer({ participantId, ...pending })
+      setSaveStatus("saved")
+    } catch {
+      setSaveStatus("error")
+      if (!pendingEssaySaveRef.current) pendingEssaySaveRef.current = pending
+      toast.error("Koneksi bermasalah: Gagal menyimpan jawaban. Sistem akan mencoba kembali.")
+    }
+  }, [participantId, saveAnswer])
+
+  // Jangan biarkan ketikan hilang saat santri meninggalkan tab atau halaman.
+  React.useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden) void flushEssaySave()
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+    }
+  }, [flushEssaySave])
+
+  React.useEffect(() => {
+    return () => {
+      const pending = pendingEssaySaveRef.current
+      if (!pending) return
+
+      if (essaySaveTimerRef.current) {
+        clearTimeout(essaySaveTimerRef.current)
+        essaySaveTimerRef.current = null
+      }
+      pendingEssaySaveRef.current = null
+      void saveAnswer({ participantId, ...pending })
+    }
+  }, [participantId, saveAnswer])
+
   // Handler memilih opsi pilihan ganda biasa
   const handleSelectOption = async (optionId: string) => {
     if (!currentQuestion) return
@@ -320,8 +435,8 @@ export function ExamWorksheet({ participantId, onExit }: ExamWorksheetProps) {
     }
   }
 
-  // Handler perubahan teks essay
-  const handleEssayChange = async (text: string) => {
+  // Handler perubahan teks essay: tampilkan instan, simpan setelah jeda ketik.
+  const handleEssayChange = (text: string) => {
     if (!currentQuestion) return
     if (isLocked) {
       warnLocked()
@@ -339,18 +454,25 @@ export function ExamWorksheet({ participantId, onExit }: ExamWorksheetProps) {
       [currentQuestion.id]: updated,
     }))
 
-    setSaveStatus("saving")
-    try {
-      await saveAnswer({
-        participantId,
-        questionId: currentQuestion.id as Id<"questions">,
-        essayAnswer: text,
-        isDoubtful: updated.isDoubtful,
-      })
-      setSaveStatus("saved")
-    } catch {
-      setSaveStatus("error")
+    pendingEssaySaveRef.current = {
+      questionId: currentQuestion.id as Id<"questions">,
+      essayAnswer: text,
+      isDoubtful: updated.isDoubtful,
     }
+    setSaveStatus("saving")
+
+    if (essaySaveTimerRef.current) {
+      clearTimeout(essaySaveTimerRef.current)
+    }
+    essaySaveTimerRef.current = setTimeout(() => {
+      void flushEssaySave()
+    }, ESSAY_SAVE_DELAY_MS)
+  }
+
+  // Pindah soal selalu menyimpan ketikan esai yang masih tertahan lebih dulu.
+  const selectQuestion = (index: number) => {
+    void flushEssaySave()
+    setCurrentIndex(index)
   }
 
   // Handler toggle ragu-ragu
@@ -410,6 +532,7 @@ export function ExamWorksheet({ participantId, onExit }: ExamWorksheetProps) {
 
       setIsSubmittingFinal(true)
       try {
+        await flushEssaySave()
         await submitExam({ participantId })
         setIsSubmitDialogOpen(false)
         setHasSubmittedLocally(true)
@@ -425,7 +548,7 @@ export function ExamWorksheet({ participantId, onExit }: ExamWorksheetProps) {
         setIsSubmittingFinal(false)
       }
     },
-    [participantId, submitExam, isLocked]
+    [participantId, submitExam, isLocked, flushEssaySave]
   )
 
   // Hitung mundur pengerjaan + pengumpulan otomatis saat waktu habis.
@@ -460,6 +583,25 @@ export function ExamWorksheet({ participantId, onExit }: ExamWorksheetProps) {
       clearInterval(timer)
     }
   }, [activeSheet, isCompleted, handleFinalSubmit])
+
+  if (staticSheetError) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center space-y-4">
+        <AlertCircleIcon className="size-12 text-destructive" />
+        <h2 className="text-lg font-bold">Gagal Memuat Lembar Soal</h2>
+        <p className="text-xs text-muted-foreground">
+          Periksa koneksi internet Anda, lalu muat ulang lembar ujian.
+        </p>
+        <Button
+          onClick={() => setStaticSheetReloadKey((key) => key + 1)}
+          variant="outline"
+          size="sm"
+        >
+          Coba Lagi
+        </Button>
+      </div>
+    )
+  }
 
   if (sheet === undefined) {
     return (
@@ -1006,6 +1148,9 @@ export function ExamWorksheet({ participantId, onExit }: ExamWorksheetProps) {
                       }
                       value={currentAnswer?.essayAnswer ?? ""}
                       onChange={(e) => handleEssayChange(e.target.value)}
+                      onBlur={() => {
+                        void flushEssaySave()
+                      }}
                       disabled={isLocked}
                       rows={6}
                       className="text-xs sm:text-sm leading-relaxed"
@@ -1019,7 +1164,7 @@ export function ExamWorksheet({ participantId, onExit }: ExamWorksheetProps) {
                   variant="outline"
                   size="sm"
                   disabled={currentIndex === 0}
-                  onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
+                  onClick={() => selectQuestion(Math.max(0, currentIndex - 1))}
                   className="gap-1.5 text-xs px-4 h-9 font-semibold"
                 >
                   <ChevronLeftIcon className="size-4" />
@@ -1045,7 +1190,7 @@ export function ExamWorksheet({ participantId, onExit }: ExamWorksheetProps) {
                   variant={currentIndex === totalQuestions - 1 ? "outline" : "default"}
                   size="sm"
                   disabled={currentIndex === totalQuestions - 1}
-                  onClick={() => setCurrentIndex((prev) => Math.min(totalQuestions - 1, prev + 1))}
+                  onClick={() => selectQuestion(Math.min(totalQuestions - 1, currentIndex + 1))}
                   className={`gap-1.5 text-xs px-4 h-9 font-semibold transition-all ${
                     currentIndex === totalQuestions - 1
                       ? "opacity-50"
@@ -1096,7 +1241,7 @@ export function ExamWorksheet({ participantId, onExit }: ExamWorksheetProps) {
                   return (
                     <button
                       key={q.id}
-                      onClick={() => setCurrentIndex(idx)}
+                      onClick={() => selectQuestion(idx)}
                       className={`h-8 rounded border text-xs flex items-center justify-center font-mono transition-all ${stateClass} ${
                         isCurrent
                           ? "ring-2 ring-primary ring-offset-2 scale-105 font-black shadow-md z-10"
@@ -1218,7 +1363,7 @@ export function ExamWorksheet({ participantId, onExit }: ExamWorksheetProps) {
                   <button
                     key={q.id}
                     onClick={() => {
-                      setCurrentIndex(idx)
+                      selectQuestion(idx)
                       setMobileNavOpen(false)
                     }}
                     className={`h-9 rounded border text-xs flex items-center justify-center font-mono transition-all ${stateClass} ${

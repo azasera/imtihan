@@ -1,7 +1,7 @@
 import { v } from "convex/values"
 
 import { query } from "../../_generated/server"
-import { deterministicShuffle, groupAndShuffleQuestions, hasSavedAnswer } from "../private/helpers"
+import { countSavedAnswers, deterministicShuffle, groupAndShuffleQuestions, hasSavedAnswer } from "../private/helpers"
 import { tokenRotationState } from "../private/tokenCode"
 import { getValidStudentTwoDigits, identifierMatches } from "../../model/nisn"
 
@@ -449,6 +449,89 @@ export const getStudentExamSheet = query({
 })
 
 /**
+ * Keadaan lembar ujian yang berubah-ubah (status, kunci, jawaban) tanpa memuat
+ * butir soal. Dipakai sebagai subscription klien selama pengerjaan agar setiap
+ * simpan jawaban tidak membaca ulang seluruh bank soal.
+ */
+export const getStudentExamLiveState = query({
+  args: {
+    participantId: v.id("examParticipants"),
+  },
+  handler: async (ctx, args) => {
+    const participant = await ctx.db.get("examParticipants", args.participantId)
+    if (!participant) {
+      return {
+        found: false as const,
+        message: "Data peserta ujian tidak ditemukan.",
+      }
+    }
+
+    const session = await ctx.db.get("examSessions", participant.sessionId)
+    if (!session) {
+      return {
+        found: false as const,
+        message: "Sesi ujian tidak ditemukan.",
+      }
+    }
+
+    const bank = await ctx.db.get("questionBanks", session.bankId)
+    const answers = await ctx.db
+      .query("studentAnswers")
+      .withIndex("by_participant", (q) => q.eq("participantId", args.participantId))
+      .collect()
+
+    const isSubmitted = participant.status === "submitted"
+    const isEnded = session.status === "ended"
+    const elapsedMs = Date.now() - participant.startedAt
+    const remainingMs =
+      isSubmitted || isEnded
+        ? 0
+        : Math.max(0, session.durationMinutes * 60 * 1000 - elapsedMs)
+
+    return {
+      found: true as const,
+      isSubmitted,
+      isEnded,
+      message: isSubmitted
+        ? "Lembar jawaban ujian ini telah berhasil dikumpulkan."
+        : isEnded
+          ? "Sesi ujian ini telah ditutup oleh pengawas ujian."
+          : null,
+      isLocked: participant.lockedAt !== undefined,
+      lockedAt: participant.lockedAt ?? null,
+      savedAnswerCount:
+        participant.savedAnswerCount ?? answers.filter(hasSavedAnswer).length,
+      participant: {
+        id: participant._id,
+        studentName: participant.studentName,
+        nisn: participant.nisn,
+        className: participant.className,
+        startedAt: participant.startedAt,
+        finishedAt: participant.finishedAt ?? null,
+        durationMinutes: session.durationMinutes,
+        remainingMs,
+        tabViolations: participant.tabViolations ?? 0,
+      },
+      session: {
+        id: session._id,
+        title: session.title,
+        status: session.status,
+        subjectCode: bank?.subjectCode ?? "Ujian",
+        gradeLevel: bank?.gradeLevel ?? "-",
+        totalPoints: bank?.totalPoints ?? 100,
+      },
+      answers: answers.map((ans) => ({
+        questionId: ans.questionId,
+        selectedOptionId: ans.selectedOptionId,
+        selectedOptionIds: ans.selectedOptionIds,
+        essayAnswer: ans.essayAnswer,
+        isDoubtful: ans.isDoubtful,
+      })),
+    }
+  },
+})
+
+/**
  * Mengambil rincian jawaban santri untuk dikoreksi pengajar (termasuk rubrik dan kunci jawaban PG).
  */
 export const getParticipantAnswersForGrading = query({
@@ -569,17 +652,13 @@ export const listSessionParticipants = query({
       .collect()
 
     return Promise.all(
-      participants.map(async (participant) => {
-        const answers = await ctx.db
-          .query("studentAnswers")
-          .withIndex("by_participant", (q) => q.eq("participantId", participant._id))
-          .collect()
-
-        return {
-          ...participant,
-          savedAnswerCount: answers.filter(hasSavedAnswer).length,
-        }
-      })
+      participants.map(async (participant) => ({
+        ...participant,
+        // Baris peserta lama belum punya counter; hitung sekali saat dibaca.
+        savedAnswerCount:
+          participant.savedAnswerCount ??
+          (await countSavedAnswers(ctx, participant._id)),
+      }))
     )
   },
 })

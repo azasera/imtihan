@@ -13,6 +13,8 @@ const {
   OFFICIAL_SUBJECTS,
   getDefaultCpForSubject,
   getDefaultFaseForClass,
+  isGradeRowUnchanged,
+  roundScoreTotal,
 } = (await import(
   new URL("../lib/rapor-utils.ts", import.meta.url).href
 )) as typeof import("../lib/rapor-utils")
@@ -131,6 +133,12 @@ describe("Utilitas E-Rapor At-Tauhid", () => {
     assert.equal(getGradePredicate(0), "D")
   })
 
+  it("membulatkan total nilai agar tidak menyisakan artefak floating point", () => {
+    assert.equal(roundScoreTotal(88.7 + 33.1), 121.8)
+    assert.equal(roundScoreTotal(84.1 + 33.1), 117.2)
+    assert.equal(roundScoreTotal(178), 178)
+  })
+
   it("merumuskan deskripsi narasi Capaian Pembelajaran otomatis", () => {
     const cp = "memahami ketentuan sholat berjamaah dan tata cara bersuci"
 
@@ -221,5 +229,52 @@ describe("Utilitas E-Rapor At-Tauhid", () => {
 
     const paiCp = getDefaultCpForSubject("PAI")
     assert.match(paiCp, /Al-Qur'an/)
+  })
+})
+
+describe("Deteksi baris nilai rapor yang tidak berubah", () => {
+  const base = {
+    dailyScore: 80,
+    taskScore: 75,
+    dailyAssessments: { ph: [{ score: 80 }, { score: 70 }], tasks: [90] },
+    midtermScore: 70,
+    finalExamScore: 70,
+    attitudeScore: 85,
+    finalScore: 77,
+    predicate: "C",
+    competencyNarrative: "Baik dalam materi",
+  }
+
+  it("menganggap baris identik tidak berubah", () => {
+    assert.equal(
+      isGradeRowUnchanged(base, {
+        ...base,
+        dailyAssessments: { ph: [{ score: 80 }, { score: 70 }], tasks: [90] },
+      }),
+      true
+    )
+  })
+
+  it("mendeteksi perubahan komponen, predikat, narasi, dan asesmen harian", () => {
+    assert.equal(isGradeRowUnchanged(base, { ...base, dailyScore: 81 }), false)
+    assert.equal(isGradeRowUnchanged(base, { ...base, predicate: "B" }), false)
+    assert.equal(isGradeRowUnchanged(base, { ...base, competencyNarrative: "Cukup" }), false)
+    assert.equal(
+      isGradeRowUnchanged(base, { ...base, dailyAssessments: { ph: [{ score: 80 }], tasks: [90] } }),
+      false
+    )
+  })
+
+  it("memperlakukan komponen opsional yang tidak ada sebagai sama", () => {
+    const umum = {
+      dailyScore: 80,
+      midtermScore: 70,
+      finalExamScore: 70,
+      finalScore: 73.33,
+      predicate: "C",
+      competencyNarrative: "-",
+    }
+    assert.equal(isGradeRowUnchanged(umum, { ...umum }), true)
+    assert.equal(isGradeRowUnchanged(umum, { ...umum, taskScore: 0 }), false)
   })
 })

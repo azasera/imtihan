@@ -3,6 +3,8 @@ export {
   type AuthenticatedUser,
 } from "../../model/auth"
 
+import type { Id } from "../../_generated/dataModel"
+import type { MutationCtx, QueryCtx } from "../../_generated/server"
 import { canonicalIdentifier } from "../../model/nisn"
 export {
   deterministicShuffle,
@@ -130,4 +132,20 @@ export function hasSavedAnswer(answer: {
     (answer.selectedOptionIds?.length ?? 0) > 0 ||
     Boolean(answer.essayAnswer?.trim())
   )
+}
+
+/**
+ * Hitung ulang jumlah jawaban berisi milik satu peserta. Hanya dipakai untuk
+ * baris lama yang belum memiliki counter `savedAnswerCount`.
+ */
+export async function countSavedAnswers(
+  ctx: QueryCtx | MutationCtx,
+  participantId: Id<"examParticipants">
+): Promise<number> {
+  const answers = await ctx.db
+    .query("studentAnswers")
+    .withIndex("by_participant", (q) => q.eq("participantId", participantId))
+    .collect()
+
+  return answers.filter(hasSavedAnswer).length
 }

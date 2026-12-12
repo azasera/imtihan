@@ -182,6 +182,15 @@ export function calculateDiniyahNR(
 }
 
 /**
+ * Membulatkan total nilai ke dua desimal. Penjumlahan nilai berdesimal
+ * (mis. 88.7 + 33.1) menghasilkan artefak floating point seperti
+ * 121.80000000000001 yang tidak boleh tampil di leger nilai.
+ */
+export function roundScoreTotal(total: number): number {
+  return Math.round(total * 100) / 100
+}
+
+/**
  * Menentukan apakah baris nilai sudah benar-benar diisi guru.
  * Nilai 0 pada rapor diperlakukan sebagai "belum diisi" agar baris kosong
  * tidak menyimpan 0 palsu yang ikut tercetak di rapor.
@@ -202,6 +211,42 @@ export function hasEnteredScore(scores: {
     scores.attitudeScore,
     scores.finalScore,
   ].some((value) => typeof value === "number" && !isNaN(value) && value > 0)
+}
+
+export interface PersistedGradeRow {
+  dailyScore: number
+  taskScore?: number
+  dailyAssessments?: {
+    ph?: Array<{ score?: number; remedial?: number }>
+    tasks?: number[]
+  }
+  midtermScore: number
+  finalExamScore: number
+  attitudeScore?: number
+  finalScore: number
+  predicate: string
+  competencyNarrative: string
+}
+
+/**
+ * Baris nilai yang identik tidak perlu ditulis ulang karena setiap write
+ * menginvalidasi subscription nilai dan dihitung sebagai Database I/O.
+ */
+export function isGradeRowUnchanged(
+  existing: PersistedGradeRow,
+  next: PersistedGradeRow
+): boolean {
+  return (
+    existing.dailyScore === next.dailyScore &&
+    existing.taskScore === next.taskScore &&
+    existing.midtermScore === next.midtermScore &&
+    existing.finalExamScore === next.finalExamScore &&
+    existing.attitudeScore === next.attitudeScore &&
+    existing.finalScore === next.finalScore &&
+    existing.predicate === next.predicate &&
+    existing.competencyNarrative === next.competencyNarrative &&
+    JSON.stringify(existing.dailyAssessments ?? null) === JSON.stringify(next.dailyAssessments ?? null)
+  )
 }
 
 /**

@@ -133,7 +133,11 @@ describe("Sumber backend mode penegakan", () => {
   it("payload santri dan daftar monitoring memuat status kunci yang diperlukan", () => {
     assert.ok(queries.includes("isLocked: participant.lockedAt !== undefined"))
     assert.ok(queries.includes("savedAnswerCount: existingAnswers.filter(hasSavedAnswer).length"))
-    assert.ok(queries.includes("savedAnswerCount: answers.filter(hasSavedAnswer).length"))
+    assert.ok(
+      queries.includes("participant.savedAnswerCount ??"),
+      "daftar monitoring harus memakai counter; baris lama dihitung sekali"
+    )
+    assert.ok(queries.includes("countSavedAnswers(ctx, participant._id)"))
   })
 })
 
